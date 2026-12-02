@@ -17,6 +17,7 @@ test.beforeAll(async () => {
       rules: readFileSync("firestore.spark.rules", "utf8"),
     },
   });
+  await env.clearFirestore();
   for (const name of ["admin", "caller"]) {
     const response = await fetch(
       "http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signUp?key=fake",
@@ -127,6 +128,24 @@ test.beforeAll(async () => {
       status: "PENDING",
       notes: "Existing follow-up note",
     });
+    await setDoc(doc(db, "callingOrderFollowUps", "fixture-generated"), {
+      customerId: "fixture-generated",
+      name: "Generated note customer",
+      phone: "",
+      area: "",
+      branchId: "MASKI",
+      lastOrderDate: null,
+      lastOrderSort: FIRST_CALL_DATE,
+      eligible: true,
+      dismissed: false,
+      dismissedBy: "",
+      dismissedAt: null,
+      legacyId: "auto10_never_fixture",
+      legacyStatus: "PENDING",
+      notes: "Automatically created follow-up",
+      dueDate: "",
+      sourceAsOf: new Date().toISOString(),
+    });
     await setDoc(doc(db, "callingSyncState", "current"), {
       status: "SUCCESS",
       lastReadTime: new Date().toISOString(),
@@ -139,9 +158,7 @@ test.afterAll(async () => env.cleanup());
 async function login(page: any, role = "caller") {
   await page.goto("/");
   if (role === "admin")
-    await page
-      .getByRole("button", { name: "Admin", exact: true })
-      .click();
+    await page.getByRole("button", { name: "Admin", exact: true }).click();
   await page.getByLabel("Email", { exact: true }).fill(role + "@calling.test");
   await page.getByLabel("Password", { exact: true }).fill("CallingDemo2026!");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
@@ -149,7 +166,7 @@ async function login(page: any, role = "caller") {
     page.getByRole("heading", { name: "Payment follow-up" }),
   ).toBeVisible();
 }
-test("Staff mobile: branch isolation, promise reference, check request and persistent follow-up removal", async ({
+test("Staff mobile: branch isolation, promise-only form and persistent follow-up removal", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -243,7 +260,9 @@ test("Staff mobile: branch isolation, promise reference, check request and persi
   await expect(
     dialog.getByRole("option", { name: "Paid", exact: true }),
   ).toHaveCount(0);
-  await dialog.getByLabel("Call outcome").selectOption("PROMISED");
+  await expect(dialog.getByLabel("Call outcome")).toHaveCount(0);
+  await expect(dialog.getByText("Call again", { exact: true })).toHaveCount(0);
+  await expect(dialog.getByText("Unreachable", { exact: true })).toHaveCount(0);
   await dialog
     .getByLabel("Promise date")
     .fill(indiaDate(new Date(Date.now() + 86400000)));
@@ -264,20 +283,29 @@ test("Staff mobile: branch isolation, promise reference, check request and persi
     .getByRole("button", { name: "Promises", exact: true })
     .click();
   await expect(page.getByText(/275.*promised/)).toBeVisible();
-  await page
-    .getByRole("button", { name: "Check latest amounts", exact: true })
-    .click();
-  await expect(
-    page.getByRole("button", { name: "Check requested", exact: true }),
-  ).toBeVisible();
+  await expect(page.getByRole("button", { name: /Check/ })).toHaveCount(0);
   await page.getByRole("button", { name: "Follow-ups", exact: true }).click();
   await expect(page.getByText("Existing follow-up note")).toBeVisible();
-  await expect(page.getByText(/days ago/)).toBeVisible();
+  await expect(
+    page.getByText("Automatically created follow-up", { exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByText("Checked in CISapp", { exact: true }),
+  ).toHaveCount(0);
+  const followupCard = page
+    .locator(".calling-card")
+    .filter({
+      has: page.getByRole("heading", {
+        name: "Existing Follow-up Customer",
+        exact: true,
+      }),
+    });
+  await expect(followupCard.getByText(/days ago/)).toBeVisible();
   await page.screenshot({
     path: "artifacts/calling-followups-mobile.png",
     fullPage: true,
   });
-  await page
+  await followupCard
     .getByRole("button", { name: "Remove from follow-ups", exact: true })
     .click();
   await page
@@ -403,15 +431,31 @@ test("Install option supports browser prompts and fallback instructions", async 
   expect(await page.evaluate(() => (window as any).installPromptCount)).toBe(1);
   await page.evaluate(() => window.dispatchEvent(new Event("appinstalled")));
   await expect(
-    page.getByRole("button", { name: "App installed", exact: true }),
-  ).toBeDisabled();
-});
-test("Admin logs in manually without source requests and signs in again after reload", async ({ page }) => {
-  const sourceRequests: string[] = [];
-  page.on("request", r => { if (r.url().includes("cisapp-236ab") || r.postData()?.includes("cisapp-236ab")) sourceRequests.push(r.url()); });
-  await login(page, "admin");
-  await expect(page.getByRole("combobox", { name: "Branch", exact: true })).toHaveValue("all");
+    page.getByRole("button", { name: /Install app|App installed/ }),
+  ).toHaveCount(0);
   await page.reload();
-  await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: /Install app|App installed/ }),
+  ).toHaveCount(0);
+});
+test("Admin logs in manually without source requests and signs in again after reload", async ({
+  page,
+}) => {
+  const sourceRequests: string[] = [];
+  page.on("request", (r) => {
+    if (
+      r.url().includes("cisapp-236ab") ||
+      r.postData()?.includes("cisapp-236ab")
+    )
+      sourceRequests.push(r.url());
+  });
+  await login(page, "admin");
+  await expect(
+    page.getByRole("combobox", { name: "Branch", exact: true }),
+  ).toHaveValue("all");
+  await page.reload();
+  await expect(
+    page.getByRole("button", { name: "Sign in", exact: true }),
+  ).toBeVisible();
   expect(sourceRequests).toEqual([]);
 });

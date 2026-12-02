@@ -24,7 +24,6 @@ import {
   indiaDate,
   FIRST_CALL_DATE,
   type CallingCustomer,
-  type CallingStatus,
 } from "../../shared/calling";
 import type { Profile } from "../../shared/schema";
 export type CallTab = "pending" | "promised" | "all";
@@ -85,7 +84,6 @@ export function listenCalls(
 }
 export async function saveCall(
   id: string,
-  status: CallingStatus,
   promiseDate = "",
   promiseAmount = 0,
   notes = "",
@@ -93,8 +91,6 @@ export async function saveCall(
 ) {
   const user = salesAuth.currentUser;
   if (!user) throw new Error("Sign in first.");
-  if (!["CALL", "UNREACHABLE", "PROMISED"].includes(status))
-    throw new Error("Invalid calling outcome.");
   if (notes.length > 1000)
     throw new Error("Keep notes within 1,000 characters.");
   const p = await actor(null);
@@ -110,41 +106,24 @@ export async function saveCall(
       throw new Error(
         "Another caller updated this customer. Refresh and review their response.",
       );
-    if (status === "PROMISED")
-      validatePromise(
-        promiseDate,
-        promiseAmount,
-        Math.max(row.totalPending, row.promiseAmount),
-      );
+    validatePromise(
+      promiseDate,
+      promiseAmount,
+      Math.max(row.totalPending, row.promiseAmount),
+    );
     tx.update(ref, {
-      followUpStatus: status,
-      promiseDate: status === "PROMISED" ? promiseDate : "",
-      promiseAmount: status === "PROMISED" ? promiseAmount : 0,
-      nextCallDate: status === "PROMISED" ? promiseDate : FIRST_CALL_DATE,
-      promiseDueAt:
-        status === "PROMISED"
-          ? Timestamp.fromDate(new Date(promiseDate + "T00:00:00+05:30"))
-          : null,
+      followUpStatus: "PROMISED",
+      promiseDate,
+      promiseAmount,
+      nextCallDate: promiseDate,
+      promiseDueAt: Timestamp.fromDate(
+        new Date(promiseDate + "T00:00:00+05:30"),
+      ),
       lastContactBy: user.uid,
       lastContactName: p.name,
       lastContactAt: serverTimestamp(),
       notes: notes.trim(),
       revision: row.revision + 1,
-    });
-  });
-}
-export async function requestCallingCheck() {
-  const uid = salesAuth.currentUser?.uid;
-  if (!uid) throw new Error("Sign in first.");
-  const ref = doc(salesDb, "callingCheckRequests", uid);
-  await runTransaction(salesDb, async (tx) => {
-    const old = (await tx.get(ref)).data();
-    if (old?.status === "PENDING") return;
-    tx.set(ref, {
-      requestedBy: uid,
-      requestedAt: serverTimestamp(),
-      status: "PENDING",
-      processedAt: null,
     });
   });
 }

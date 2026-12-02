@@ -15,8 +15,6 @@
     "test:spark": "vitest run tests/spark.rules.test.ts",
     "sync:daily": "tsx scripts/daily-sync.ts",
     "sync:daily:check": "tsx scripts/daily-sync.ts --check",
-    "sync:calling": "tsx scripts/calling-sync.ts",
-    "sync:calling:check": "tsx scripts/calling-sync.ts --check",
     "test:pwa": "playwright test --config playwright.pwa.config.ts"
   },
   "dependencies": {

@@ -14,6 +14,10 @@ Validated on 2 December 2026. Final behavior follows the user's manual-login ins
 
 ## Summary push release
 
-The source summary functions and scheduled push replace the unconfigured password-based GitHub worker. On 2 December 2026 the user explicitly approved the dedicated cross-project database permissions. They do not change manual login or Authentication roles. The source worker maintains compact per-customer summaries; the noon/manual copy does not query invoice/payment history.
+The source summary functions and scheduled push replaces the unconfigured password-based GitHub worker. On 2 December 2026 the user explicitly approved the dedicated cross-project database permissions. They do not change manual login or Authentication roles. The source worker maintains compact per-customer summaries; the noon copy does not query invoice/payment history.
 
-Four Firestore emulator checks passed for canonical due-date balances, day rollover without source rereads, legacy invoice-linked payments, deletion, credit-policy guards, promise preservation, confirmed-payment removal, queued Staff checks and source-read gating. Deployment status and live verification are recorded in CISapp docs/SALES-COLLECTIONS-COPY.md.
+Four Firestore emulator checks passed for canonical due-date balances, day rollover without source rereads, legacy invoice-linked payments, deletion, credit-policy guards, promise preservation, confirmed-payment removal, daily-only gating and source-read gating. Deployment status and live verification are recorded in CISapp docs/SALES-COLLECTIONS-COPY.md.
+
+Noon-only update: Log call now saves promises only; manual Check controls, request subscriptions, request permissions, source importer and preflight code are removed. Existing historical data is retained. Installation controls disappear when installed, including after reload. Generated follow-up notes and explanatory footer text are hidden. Payment-after-copy behavior is covered by an emulator test: unchanged today, removed after the next noon copy when fully paid.
+
+Noon-only release checks passed: 71 ordinary unit tests, 24 calling security-rule tests, all four browser tests, the production PWA test and four CISapp summary/copy emulator cases. Browser fixtures are isolated from preceding rule tests. No production test customers, payments or invoices were created.

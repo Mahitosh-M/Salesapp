@@ -1158,9 +1158,7 @@ body {
 }
 
 /* Compact phone header keeps the next customer close to the top. */
-.calling-check-short {
-  display: none;
-}
+
 .calling-shell .calling-card-head p,
 .calling-facts small,
 .calling-status {
@@ -1181,12 +1179,8 @@ body {
     max-width: 112px;
     padding: 10px;
   }
-  .calling-check-full {
-    display: none;
-  }
-  .calling-check-short {
-    display: inline;
-  }
+
+
   .calling-sync strong {
     font-size: 12px;
     line-height: 1.5;

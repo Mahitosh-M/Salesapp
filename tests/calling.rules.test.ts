@@ -53,7 +53,7 @@ const record = (
   revision: 0,
 });
 suite(
-  "Calling rules: branches, financial immutability and requested checks",
+  "Calling rules: branches, financial immutability and promise-only outcomes",
   () => {
     beforeAll(async () => {
       env = await initializeTestEnvironment({
@@ -164,8 +164,8 @@ suite(
         ),
       );
     });
-    it("allows genuine unreachable updates with authenticated attribution", async () => {
-      await assertSucceeds(
+    it("rejects unreachable updates even with authenticated attribution", async () => {
+      await assertFails(
         updateDoc(
           doc(
             env.authenticatedContext("a").firestore(),
@@ -315,43 +315,23 @@ suite(
         ),
       );
     });
-    it("queues one self-attributed request and prevents impersonation/resetting pending work", async () => {
-      const db = env.authenticatedContext("a").firestore();
-      const value = {
-        requestedBy: "a",
-        requestedAt: serverTimestamp(),
-        status: "PENDING",
-        processedAt: null,
-      };
-      await assertSucceeds(getDoc(doc(db, "callingCheckRequests", "a")));
-      await assertSucceeds(setDoc(doc(db, "callingCheckRequests", "a"), value));
-      await assertFails(
-        setDoc(doc(db, "callingCheckRequests", "b"), {
-          ...value,
-          requestedBy: "b",
-        }),
-      );
-      await assertFails(
-        updateDoc(doc(db, "callingCheckRequests", "a"), {
-          requestedAt: serverTimestamp(),
-        }),
-      );
-      await assertFails(
-        updateDoc(doc(db, "callingCheckRequests", "a"), {
-          status: "COMPLETE",
-          processedAt: serverTimestamp(),
-        }),
-      );
-      await assertSucceeds(
-        updateDoc(
-          doc(
-            env.authenticatedContext("admin").firestore(),
-            "callingCheckRequests",
-            "a",
+    it("rejects obsolete manual-check requests from Staff and Admin", async () => {
+      for (const uid of ["a", "admin"])
+        await assertFails(
+          setDoc(
+            doc(
+              env.authenticatedContext(uid).firestore(),
+              "callingCheckRequests",
+              uid,
+            ),
+            {
+              requestedBy: uid,
+              requestedAt: serverTimestamp(),
+              status: "PENDING",
+              processedAt: null,
+            },
           ),
-          { status: "COMPLETE", processedAt: serverTimestamp() },
-        ),
-      );
+        );
     });
     it("removes only a permitted order follow-up and keeps source facts immutable", async () => {
       const row = {

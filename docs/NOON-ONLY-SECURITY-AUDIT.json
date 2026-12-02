@@ -1,0 +1,6 @@
+{
+  "score": 5,
+  "scope": "Removed manual request and obsolete calling-source mirror grants; restricted Staff calling updates to promises. Other rules retain their existing audit.",
+  "summary": "Removed paths fall through to deny-by-default. Staff require an active account, granted branch, immutable source fields, valid promise date/amount, authenticated attribution and incremented revision. No new access grants were introduced.",
+  "findings": []
+}

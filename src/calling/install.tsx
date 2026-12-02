@@ -5,31 +5,57 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { Download, CheckCircle2 } from "lucide-react";
+import { Download } from "lucide-react";
 import { CallingDialog } from "./ui";
 type InstallEvent = Event & {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 };
 const Context = createContext({ installed: false, install: async () => {} });
+const INSTALLED_KEY = "followup-installed";
+function knownInstalled() {
+  if (
+    matchMedia("(display-mode: standalone)").matches ||
+    (navigator as Navigator & { standalone?: boolean }).standalone === true
+  )
+    return true;
+  try {
+    return localStorage.getItem(INSTALLED_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
 export function InstallAppProvider({ children }: { children: ReactNode }) {
   const [event, setEvent] = useState<InstallEvent | null>(null),
-    [installed, setInstalled] = useState(false),
+    [installed, setInstalled] = useState(knownInstalled),
     [help, setHelp] = useState(false),
     [message, setMessage] = useState("");
   useEffect(() => {
     const media = matchMedia("(display-mode: standalone)");
-    const check = () =>
-      setInstalled(
+    const remember = () => {
+      try {
+        localStorage.setItem(INSTALLED_KEY, "true");
+      } catch {}
+    };
+    const check = () => {
+      if (
         media.matches ||
-          (navigator as Navigator & { standalone?: boolean }).standalone ===
-            true,
-      );
+        (navigator as Navigator & { standalone?: boolean }).standalone === true
+      )
+        remember();
+      setInstalled(knownInstalled());
+    };
     const ready = (e: Event) => {
       e.preventDefault();
+      // A new install prompt also handles an app that has been uninstalled.
+      try {
+        localStorage.removeItem(INSTALLED_KEY);
+      } catch {}
+      setInstalled(false);
       setEvent(e as InstallEvent);
     };
     const done = () => {
+      remember();
       setInstalled(true);
       setEvent(null);
       setHelp(false);
@@ -102,15 +128,14 @@ export function InstallAppProvider({ children }: { children: ReactNode }) {
 }
 export function InstallAppControl() {
   const { installed, install } = useContext(Context);
+  if (installed) return null;
   return (
     <button
       type="button"
       className="secondary calling-install"
       onClick={() => void install()}
-      disabled={installed}
     >
-      {installed ? <CheckCircle2 size={19} /> : <Download size={19} />}{" "}
-      {installed ? "App installed" : "Install app"}
+      <Download size={19} /> Install app
     </button>
   );
 }
