@@ -9,7 +9,7 @@ Validated on 2 December 2026. Final behavior follows the user's manual-login ins
 - Firestore calling/rules/sync and legacy Spark/Manager emulator suites previously passed all 73 checks. The same protected rules also compiled successfully during production deployment.
 - Production PWA check passed: standalone manifest, 192/512px icons, service-worker registration, static-only cache, and offline shell reopening while external auth/data services were blocked.
 - Browser tests cover manual Admin and Staff sign-in, reload sign-out, no CISapp browser requests, both-branch Admin defaults/filtering, Staff creation, mobile layouts, promises, persistent follow-up dismissal, icon-only logout, and install instructions/prompt.
-- The first updated browser run passed three tests; its older Staff reload step expected a persistent login and failed. It was corrected to sign in again before verifying persistent follow-up dismissal.
+- Final browser run: all four tests passed, including manual Admin login and sign-out on full reload. Persistent follow-up dismissal was verified after signing in again.
 - No demo production financial records or source financial writes were made. Local emulator fixtures and screenshots are ignored by Git.
 
 ## Production dependencies
