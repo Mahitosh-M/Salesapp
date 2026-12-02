@@ -12,10 +12,8 @@ Validated on 2 December 2026. Final behavior follows the user's manual-login ins
 - Final browser run: all four tests passed, including manual Admin login and sign-out on full reload. Persistent follow-up dismissal was verified after signing in again.
 - No demo production financial records or source financial writes were made. Local emulator fixtures and screenshots are ignored by Git.
 
-## Production dependencies
+## Summary push release
 
-Salesapp rules and indexes have been deployed. The scheduled/manual worker still needs the four Admin credentials documented in README in GitHub Actions secrets. Those secret names were absent during release inspection, so no initial source reconciliation was performed. Noon refresh and queued staff checks must not be represented as operational until configured and successfully exercised.
+The source summary functions and scheduled push replace the unconfigured password-based GitHub worker. On 2 December 2026 the user explicitly approved the dedicated cross-project database permissions. They do not change manual login or Authentication roles. The source worker maintains compact per-customer summaries; the noon/manual copy does not query invoice/payment history.
 
-Automatic approval review rejected provisioning cross-project IAM and replacing the source Admin check with keyless IAM authorization. That model was not deployed; the original password-authenticated Admin worker remains. The user then requested manual app login, superseding the proposed cross-app sign-in bridge.
-
-CISapp dev commits were already contained in main b3cb474. Its main frontend was rebuilt and redeployed without adding the superseded bridge or overwriting the older dirty working copy.
+Four Firestore emulator checks passed for canonical due-date balances, day rollover without source rereads, legacy invoice-linked payments, deletion, credit-policy guards, promise preservation, confirmed-payment removal, queued Staff checks and source-read gating. Deployment status and live verification are recorded in CISapp docs/SALES-COLLECTIONS-COPY.md.
