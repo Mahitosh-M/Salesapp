@@ -1,5 +1,12 @@
-﻿name: Deploy Salesapp to Firebase Hosting
+﻿name: Verify Salesapp and manually deploy Firebase Hosting
 on:
+  workflow_dispatch:
+    inputs:
+      deploy_live:
+        description: Deploy this app to live Firebase Hosting
+        type: boolean
+        required: true
+        default: false
   push:
     branches: [main]
 permissions:
@@ -24,8 +31,10 @@ jobs:
       - run: npm run build
         env:
           VITE_USE_EMULATORS: "false"
-      - uses: google-github-actions/auth@v2
+      - if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.deploy_live
+        uses: google-github-actions/auth@v2
         with:
           workload_identity_provider: projects/695799416355/locations/global/workloadIdentityPools/github-salesapp/providers/github
           service_account: github-actions-salesapp@salesapp-aaa7b.iam.gserviceaccount.com
-      - run: npx --yes firebase-tools@15.24.0 deploy --project salesapp-aaa7b --only hosting --non-interactive
+      - if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.deploy_live
+        run: npx --yes firebase-tools@15.24.0 deploy --project salesapp-aaa7b --only hosting --non-interactive

@@ -1,37 +1,75 @@
-﻿const CACHE = "salesapp-shell-v1";
-const SHELL = ["/", "/manifest.webmanifest", "/icon.svg"];
+const CACHE = "salesapp-calling-shell-v2";
+const SHELL = [
+  "/",
+  "/manifest.webmanifest",
+  "/icon.svg",
+  "/icon-192.png",
+  "/icon-512.png",
+];
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)));
-  self.skipWaiting();
+  event.waitUntil(
+    (async () => {
+      const cache = await caches.open(CACHE);
+      await cache.addAll(SHELL);
+      const html = await (await cache.match("/")).text();
+      const assets = [
+        ...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g),
+      ].map((match) => match[1]);
+      if (assets.length) await cache.addAll(assets);
+      await self.skipWaiting();
+    })(),
+  );
 });
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches
-      .keys()
-      .then((keys) =>
-        Promise.all(
-          keys.filter((key) => key !== CACHE).map((key) => caches.delete(key)),
-        ),
-      ),
+    (async () => {
+      for (const key of await caches.keys())
+        if (
+          key !== CACHE &&
+          (key.startsWith("salesapp-shell-") ||
+            key.startsWith("salesapp-calling-shell-"))
+        )
+          await caches.delete(key);
+      await self.clients.claim();
+    })(),
   );
-  self.clients.claim();
 });
 self.addEventListener("fetch", (event) => {
-  const request = event.request;
-  if (
-    request.method !== "GET" ||
-    new URL(request.url).origin !== self.location.origin
-  )
-    return;
-  if (request.mode === "navigate") {
+  const request = event.request,
+    url = new URL(request.url);
+  if (request.method !== "GET" || url.origin !== self.location.origin) return;
+  if (request.mode === "navigate" && url.pathname === "/" && !url.search)
     event.respondWith(
-      fetch(request)
-        .then((response) => {
-          const copy = response.clone();
-          caches.open(CACHE).then((cache) => cache.put("/", copy));
+      (async () => {
+        try {
+          const response = await fetch(request);
+          if (response.ok) {
+            const cache = await caches.open(CACHE);
+            await cache.put("/", response.clone());
+          }
           return response;
-        })
-        .catch(() => caches.match("/")),
+        } catch {
+          return (
+            (await caches.match("/", { ignoreVary: true })) ||
+            new Response("Connect to the internet to open FollowUp.", {
+              status: 503,
+              headers: { "Content-Type": "text/plain" },
+            })
+          );
+        }
+      })(),
     );
-  }
+  else if (url.pathname.startsWith("/assets/") || SHELL.includes(url.pathname))
+    event.respondWith(
+      (async () => {
+        const old = await caches.match(request, { ignoreVary: true });
+        if (old) return old;
+        const response = await fetch(request);
+        if (response.ok) {
+          const cache = await caches.open(CACHE);
+          await cache.put(request, response.clone());
+        }
+        return response;
+      })(),
+    );
 });

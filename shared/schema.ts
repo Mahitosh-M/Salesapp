@@ -7,6 +7,7 @@ export type Profile = {
   active: boolean;
   email: string;
   branchId?: string;
+  callingBranchIds?: string[];
 };
 export type Field = {
   key: string;

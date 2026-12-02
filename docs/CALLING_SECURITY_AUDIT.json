@@ -1,0 +1,5 @@
+{
+  "score": 5,
+  "summary": "Scoped review of calling paths, branch grants, active-profile authorization, Staff financial immutability, trusted caller attribution, self-owned check requests, promise validation, follow-up dismissal and Admin grant changes. Salesapp now uses manual email/password login with in-memory persistence. Existing linked-Admin expiry and grant protections remain intact, although the proposed cross-app bridge is not deployed. Positive and negative emulator tests passed. Historical workspace rules and live cloud IAM are outside this scoped assessment.",
+  "findings": []
+}

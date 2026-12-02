@@ -20,3 +20,9 @@ artifacts/
 **/*service-account*.json
 **/*serviceAccount*.json
 **/credentials.json
+
+# Local access analysis, not part of the release
+docs/calling-access-analysis.local.txt
+
+functions-cisapp/lib/
+gha-creds-*.json

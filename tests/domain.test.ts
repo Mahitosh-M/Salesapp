@@ -92,7 +92,7 @@ describe("Workflow validation", () => {
   it.each([
     { ...base, amount: -1 },
     { ...base, profit: 500 },
-    { ...base, status: "PAID" },
+    { ...base, status: "SETTLED" },
     { ...base, promiseDate: "2026-02-30" },
     { ...base, customerId: "../other" },
   ])("rejects malformed or unapproved fields", (data) =>
@@ -174,15 +174,21 @@ describe("Source reader", () => {
     expect(q.limit).toBe(50);
     expect(r.rows[0].id).toBe("c2");
   });
-  it("has no source mutation imports and no browser source Firestore connection", () => {
+  it("keeps the active calling browser separate from the read-only source worker", () => {
     const reader = readFileSync("functions/src/cisapp/reader.ts", "utf8");
     expect(reader).not.toMatch(
       /from ['"]firebase-admin|\.set\(|\.update\(|\.delete\(|:commit|:batchWrite/,
     );
     for (const name of ["src/firebase.ts", "src/services/sales.ts"])
       expect(readFileSync(name, "utf8")).not.toContain("cisapp-236ab");
-    expect(readFileSync("src/services/cisappSession.ts", "utf8")).not.toMatch(
+    expect(readFileSync("src/calling/source.ts", "utf8")).not.toMatch(
       /from ['"]firebase\/firestore/,
+    );
+    expect(readFileSync("src/main.tsx", "utf8")).toContain(
+      'from "./calling/App"',
+    );
+    expect(readFileSync("src/calling/App.tsx", "utf8")).not.toContain(
+      "AutoCisappSync",
     );
   });
 });
