@@ -75,9 +75,7 @@ export function InstallAppProvider({ children }: { children: ReactNode }) {
         <CallingDialog titleId="install-title" onClose={() => setHelp(false)}>
           <h2 id="install-title">Install FollowUp</h2>
           {message && <p role="status">{message}</p>}
-          <p>
-            Add Salesapp to your home screen to open FollowUp like a mobile app.
-          </p>
+
           <ol className="calling-install-steps">
             <li>
               <strong>Android · Chrome or Edge</strong>
@@ -93,10 +91,7 @@ export function InstallAppProvider({ children }: { children: ReactNode }) {
               </span>
             </li>
           </ol>
-          <p>
-            Already installed? Open it from your home screen. An internet
-            connection is needed for sign-in and current customer data.
-          </p>
+
           <div className="calling-dialog-actions">
             <button onClick={() => setHelp(false)}>Done</button>
           </div>

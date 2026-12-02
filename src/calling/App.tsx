@@ -122,8 +122,8 @@ function CallingLogin({ error }: { error: string }) {
       <CallingBrand />
       <InstallAppControl />
       <span className="calling-eyebrow">YOUR CALLING DESK</span>
-      <h1>A clear next call.</h1>
-      <p>Customer dues, payment dates and promises in one place.</p>
+      <h1>Sign in</h1>
+
       <div
         className="calling-tabs calling-login-modes"
         aria-label="Sign-in type"
@@ -144,9 +144,7 @@ function CallingLogin({ error }: { error: string }) {
           </button>
         ))}
       </div>
-      {loginMode === "Admin" && (
-        <p>Sign in with your Salesapp Admin email and password.</p>
-      )}
+
       <form onSubmit={submit}>
         <label>
           Email
@@ -274,7 +272,7 @@ function CallingWorkspace({ profile }: { profile: Profile }) {
                   })
                 : "Waiting for the first CISapp check"}
             </strong>
-            <small>Automatic check daily at 12:00 PM IST</small>
+            <small>Daily · 12 PM IST</small>
           </span>
         </div>
         <button
@@ -304,14 +302,12 @@ function CallingWorkspace({ profile }: { profile: Profile }) {
       </div>
       {waiting && (
         <p role="status" className="calling-notice">
-          Check requested. The background worker will refresh CISapp amounts;
-          this usually takes a few minutes. You can continue calling.
+          Check queued.
         </p>
       )}
       {meta.status === "RUNNING" && (
         <p role="status" className="calling-notice">
-          CISapp check in progress. Previous checked amounts remain visible
-          until updated.
+          Checking latest amounts…
         </p>
       )}
       {(error || meta.status === "FAILED") && (
@@ -413,10 +409,7 @@ function CallingWorkspace({ profile }: { profile: Profile }) {
             )}
           </nav>
           <InstallAppControl />
-          <p className="calling-drawer-note">
-            Balances update daily at 12 PM IST. Use Check latest amounts when a
-            recent payment needs checking.
-          </p>
+
           <button
             className="secondary calling-signout"
             onClick={() => void logout()}
@@ -538,7 +531,7 @@ function CallList({
                 ? "Promises on hold"
                 : "All overdue customers"}
           </h1>
-          <p>Oldest payment first. Highest overdue for the same date.</p>
+
         </div>
         <button
           className="secondary calling-refresh"
@@ -626,11 +619,7 @@ function CallList({
                 ? "No promises on hold"
                 : "No customers on this page"}
           </h2>
-          <p>
-            {tab === "pending"
-              ? "Promises remain on hold until their date. Use Check latest amounts if a recent payment needs checking."
-              : "Refresh the list to load the latest Salesapp records."}
-          </p>
+
         </div>
       ) : (
         <div className="calling-list">
@@ -871,10 +860,7 @@ function FollowUp({
                 onChange={(e) => setAmount(e.target.value)}
               />
             </label>
-            <p className="calling-notice">
-              Hold calls until this date. If the latest CISapp check still shows
-              overdue money, this customer returns to Call now on that date.
-            </p>
+
           </>
         )}
         <label>
@@ -925,7 +911,7 @@ function People() {
         <div>
           <span className="calling-eyebrow">ADMINISTRATION</span>
           <h1>Staff & branch access</h1>
-          <p>Enable SMPA, ASHOKA, or both for each caller.</p>
+
         </div>
         <button onClick={() => setEdit(null)}>
           <Users size={17} />
@@ -967,9 +953,7 @@ function People() {
           </article>
         ))}
       </div>
-      <p className="calling-last-contact">
-        Showing up to 100 existing accounts. Historical work is preserved.
-      </p>
+
       {edit !== undefined && (
         <UserForm
           user={edit || undefined}
@@ -1182,10 +1166,7 @@ function OrderFollowUps({ profile }: { profile: Profile }) {
         <div>
           <span className="calling-eyebrow">CUSTOMER RELATIONSHIPS</span>
           <h1>Order follow-ups</h1>
-          <p>
-            Existing follow-ups and customers without an order for 10 days. Last
-            order dates refresh with CISapp checks.
-          </p>
+
         </div>
       </div>
       {profile.role === "Admin" && (
@@ -1324,11 +1305,7 @@ function OrderFollowUps({ profile }: { profile: Profile }) {
             {removed ? "Restore this follow-up?" : "Remove this follow-up?"}
           </h2>
           <p>{selected.name}</p>
-          <p>
-            {removed
-              ? "This customer can appear again when an order follow-up is due."
-              : "The customer will stay removed after synchronization. Their CISapp customer and any unpaid collection balance remain unchanged."}
-          </p>
+
           <div className="calling-dialog-actions">
             <button
               className="secondary"

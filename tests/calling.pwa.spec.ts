@@ -63,7 +63,7 @@ test("production PWA installs its shell and reopens offline without caching acco
   await context.setOffline(true);
   await page.reload({ waitUntil: "domcontentloaded" });
   await expect(
-    page.getByRole("heading", { name: "A clear next call.", exact: true }),
+    page.getByRole("heading", { name: "Sign in", exact: true }),
   ).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Install app", exact: true }),
