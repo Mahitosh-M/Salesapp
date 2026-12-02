@@ -3,7 +3,8 @@ service cloud.firestore {
  match /databases/{database}/documents {
   function signedIn(){return request.auth != null;}
   function profile(){return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;}
-  function active(){return signedIn() && profile().active == true;}
+  function validAdminSession(){return (!request.auth.uid.matches("^cisapp_[a-f0-9]{40}$") && !("cisappAdminUid" in request.auth.token)) || (request.auth.token.cisappAdminUid is string && request.auth.token.cisappAdminUntil is int && request.auth.token.cisappAdminUntil > request.time.toMillis());}
+  function active(){return signedIn() && validAdminSession() && profile().active == true;}
   function admin(){return active() && profile().role == 'Admin';}
   function manager(){return active() && profile().role == 'Manager' && profile().branchId in ['SINDHANUR','MASKI'];}
   function branchRecord(d){return manager() && d.get('branchId','') == profile().branchId;}
@@ -24,10 +25,69 @@ service cloud.firestore {
   function linkedTask(kind,id,d){let t=getAfter(/databases/$(database)/documents/tasks/$(kind+'_'+id)).data;return t.sourceType == kind && t.sourceId == id && t.assignedStaffId == d.assignedStaffId && t.title == d.title && t.customerId == d.get('customerId','');}
   function taskSource(id,d){return (d.sourceType == 'ADMIN' && d.sourceId == id) || (d.sourceType in ['leads','followUps','visits','collectionPromises','customerRequirements','opportunities','reactivations','campaignAssignments','complaints'] && id == d.sourceType+'_'+d.sourceId && getAfter(/databases/$(database)/documents/$(d.sourceType)/$(d.sourceId)).data.assignedStaffId == d.assignedStaffId && getAfter(/databases/$(database)/documents/$(d.sourceType)/$(d.sourceId)).data.title == d.title);}
   function activityFollow(id,d){return d.get('nextFollowUp','') == '' || (getAfter(/databases/$(database)/documents/followUps/$('activity_'+id)).data.assignedStaffId == d.assignedStaffId && getAfter(/databases/$(database)/documents/followUps/$('activity_'+id)).data.dueDate == d.nextFollowUp && getAfter(/databases/$(database)/documents/followUps/$('activity_'+id)).data.customerId == d.get('customerId',''));}
+  // Calling: Admin grants branch access; Staff may only write call outcomes.
+  function validCallingGrant(d){return !('callingBranchIds' in d) || (d.callingBranchIds is list && d.callingBranchIds.size() >= 1 && d.callingBranchIds.size() <= 2 && d.callingBranchIds.toSet().size() == d.callingBranchIds.size() && d.callingBranchIds.hasOnly(['SINDHANUR','MASKI']));}
+  function caller(){return active() && profile().role in ['Admin','Staff'];}
+  function callingBranch(b){return caller() && (admin() || b in profile().get('callingBranchIds',[profile().get('branchId','')]));}
+  function shortText(s,n){return s is string && s.size() <= n;}
+  function twoDigits(n){return n < 10 ? '0'+string(n) : string(n);}
+  function businessDay(t){let d=t+duration.value(330,'m');return string(d.year())+'-'+twoDigits(d.month())+'-'+twoDigits(d.day());}
+  function validPromise(d){return d.followUpStatus == 'PROMISED'
+    ? (date(d.promiseDate) && d.promiseDate >= businessDay(request.time) && d.promiseAmount > 0 && (d.promiseAmount <= d.totalPending || d.promiseAmount == resource.data.promiseAmount) && d.nextCallDate == d.promiseDate && d.promiseDueAt is timestamp && d.promiseDate == businessDay(d.promiseDueAt) && (d.promiseDueAt+duration.value(330,'m')).hours() == 0 && (d.promiseDueAt+duration.value(330,'m')).minutes() == 0 && (d.promiseDueAt+duration.value(330,'m')).seconds() == 0 && d.promiseDueAt <= request.time+duration.value(366,'d'))
+    : (d.promiseDate == '' && d.promiseAmount == 0 && d.nextCallDate == '0001-01-01' && d.promiseDueAt == null);}
+  function validCallingCustomer(d,id){return d.keys().hasAll(['customerId','name','phone','area','branchId','active','totalPending','overdueAmount','lastPaymentDate','lastPaymentSort','sourceAsOf','followUpStatus','promiseDate','promiseAmount','nextCallDate','promiseDueAt','lastContactBy','lastContactName','lastContactAt','notes','revision'])
+    && d.keys().hasOnly(['customerId','name','phone','area','branchId','active','totalPending','overdueAmount','lastPaymentDate','lastPaymentSort','sourceAsOf','followUpStatus','promiseDate','promiseAmount','nextCallDate','promiseDueAt','lastContactBy','lastContactName','lastContactAt','notes','revision'])
+    && d.customerId == id && identifier(id) && shortText(d.name,180) && d.name.size() > 0 && shortText(d.phone,40) && shortText(d.area,180)
+    && d.branchId in ['SINDHANUR','MASKI'] && d.active is bool && d.totalPending is number && d.totalPending >= 0 && d.totalPending <= 1000000000000
+    && d.overdueAmount is number && d.overdueAmount >= 0 && d.overdueAmount <= d.totalPending && d.active == (d.overdueAmount > 0)
+    && (d.lastPaymentDate == null || date(d.lastPaymentDate)) && d.lastPaymentSort == (d.lastPaymentDate == null ? '0001-01-01' : d.lastPaymentDate)
+    && shortText(d.sourceAsOf,40) && d.followUpStatus in ['CALL','UNREACHABLE','PROMISED'] && shortText(d.promiseDate,10) && d.promiseAmount is number && d.promiseAmount >= 0 && d.promiseAmount <= 1000000000000
+    && shortText(d.nextCallDate,10) && (d.promiseDueAt == null || d.promiseDueAt is timestamp)
+    && shortText(d.lastContactBy,180) && shortText(d.lastContactName,180) && (d.lastContactAt == null || d.lastContactAt is timestamp) && shortText(d.notes,1000) && d.revision is int && d.revision >= 0;}
+  match /callingCustomers/{id}{
+   allow get: if callingBranch(resource.data.branchId) && (admin() || resource.data.active == true);
+   allow list: if bounded() && callingBranch(resource.data.branchId) && (admin() || resource.data.active == true);
+   allow create: if admin() && validCallingCustomer(request.resource.data,id);
+   allow update: if validCallingCustomer(request.resource.data,id) && (admin() || (
+    staff() && callingBranch(resource.data.branchId) && resource.data.active == true && validPromise(request.resource.data)
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['followUpStatus','promiseDate','promiseAmount','nextCallDate','promiseDueAt','lastContactBy','lastContactName','lastContactAt','notes','revision'])
+    && request.resource.data.lastContactBy == request.auth.uid && request.resource.data.lastContactName == profile().name && request.resource.data.lastContactAt == request.time && request.resource.data.revision == resource.data.revision+1));
+   allow delete: if admin();
+  }
+  function validOrderFollowUp(d,id){return d.keys().hasAll(['customerId','name','phone','area','branchId','lastOrderDate','lastOrderSort','eligible','dismissed','dismissedBy','dismissedAt','legacyId','legacyStatus','notes','dueDate','sourceAsOf']) && d.keys().hasOnly(['customerId','name','phone','area','branchId','lastOrderDate','lastOrderSort','eligible','dismissed','dismissedBy','dismissedAt','legacyId','legacyStatus','notes','dueDate','sourceAsOf'])
+   && d.customerId == id && identifier(id) && shortText(d.name,180) && d.name.size() > 0 && shortText(d.phone,40) && shortText(d.area,180) && d.branchId in ['SINDHANUR','MASKI']
+   && (d.lastOrderDate == null || date(d.lastOrderDate)) && d.lastOrderSort == (d.lastOrderDate == null ? '0001-01-01' : d.lastOrderDate)
+   && d.eligible is bool && d.dismissed is bool && shortText(d.dismissedBy,180) && (d.dismissedAt == null || d.dismissedAt is timestamp)
+   && shortText(d.legacyId,180) && shortText(d.legacyStatus,40) && shortText(d.notes,1000) && (d.dueDate == '' || date(d.dueDate)) && shortText(d.sourceAsOf,40);}
+  match /callingOrderFollowUps/{id}{
+   allow get: if callingBranch(resource.data.branchId) && (admin() || resource.data.dismissed == false);
+   allow list: if bounded() && callingBranch(resource.data.branchId) && (admin() || resource.data.dismissed == false);
+   allow create: if admin() && validOrderFollowUp(request.resource.data,id);
+   allow update: if validOrderFollowUp(request.resource.data,id) && (admin() || (staff() && callingBranch(resource.data.branchId) && resource.data.dismissed == false && request.resource.data.dismissed == true && request.resource.data.dismissedBy == request.auth.uid && request.resource.data.dismissedAt == request.time && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['dismissed','dismissedBy','dismissedAt'])));
+  }
+  function validCheckRequest(d,uid){return d.keys().hasAll(['requestedBy','requestedAt','status','processedAt']) && d.keys().hasOnly(['requestedBy','requestedAt','status','processedAt']) && d.requestedBy == uid && identifier(uid) && d.requestedAt is timestamp && d.status in ['PENDING','COMPLETE'] && (d.processedAt == null || d.processedAt is timestamp);}
+  match /callingCheckRequests/{uid}{
+   allow get: if caller() && (request.auth.uid == uid || admin());
+   allow list: if admin() && bounded();
+   allow create: if caller() && request.auth.uid == uid && validCheckRequest(request.resource.data,uid) && request.resource.data.status == 'PENDING' && request.resource.data.requestedAt == request.time && request.resource.data.processedAt == null;
+   allow update: if validCheckRequest(request.resource.data,uid) && (
+     (caller() && request.auth.uid == uid && resource.data.status == 'COMPLETE' && request.resource.data.status == 'PENDING' && request.resource.data.requestedAt == request.time && request.resource.data.processedAt == null)
+     || (admin() && request.resource.data.requestedBy == resource.data.requestedBy && request.resource.data.requestedAt == resource.data.requestedAt && request.resource.data.status == 'COMPLETE' && request.resource.data.processedAt == request.time));
+  }
+  match /callingSyncState/{id}{
+   allow get: if caller() && id == 'current';
+   allow create,update: if admin() && id == 'current' && request.resource.data.keys().hasOnly(['status','runId','lockUntil','lastAttempt','error','lastReadTime','lastSuccessfulAt','fullCheckDay','lastScheduledSlot','sourceRecords','customerCount','callingSchemaVersion']) && request.resource.data.status in ['RUNNING','SUCCESS','FAILED'] && shortText(request.resource.data.error,500);
+  }
+  match /{callingSourceCollection}/{id}{
+   allow get: if admin() && callingSourceCollection.matches('callingSource_(customers|invoices|payments|settings)');
+   allow list: if admin() && bounded() && callingSourceCollection.matches('callingSource_(customers|invoices|payments|settings)');
+   allow create,update: if admin() && callingSourceCollection.matches('callingSource_(customers|invoices|payments|settings)') && request.resource.data.keys().hasOnly(['payload','seenRun']) && request.resource.data.payload is map && shortText(request.resource.data.seenRun,180);
+   allow delete: if admin() && callingSourceCollection.matches('callingSource_(customers|invoices|payments|settings)');
+  }
   match /users/{uid} {
    allow get: if signedIn() && (request.auth.uid == uid || admin() || (branchRecord(resource.data) && resource.data.role == 'Staff'));
    allow list: if bounded() && (admin() || (branchRecord(resource.data) && resource.data.role == 'Staff'));
-   allow create, update: if admin() && request.resource.data.keys().hasOnly(['uid','name','email','role','active','branchId','cisDirectoryToken','updatedAt']) && request.resource.data.uid == uid && request.resource.data.role in ['Admin','Manager','Staff'] && request.resource.data.active is bool && text(request.resource.data.name) && text(request.resource.data.email) && request.resource.data.branchId in ['SINDHANUR','MASKI'] && (uid != request.auth.uid || (request.resource.data.role == 'Admin' && request.resource.data.active == true));
+   allow create, update: if admin() && (!("cisappAdminUid" in request.auth.token) || (request.resource.data.role == "Staff" && (!exists(/databases/$(database)/documents/users/$(uid)) || resource.data.role != "Admin"))) && request.resource.data.keys().hasOnly(['uid','name','email','role','active','branchId','cisDirectoryToken','updatedAt','callingBranchIds']) && validCallingGrant(request.resource.data) && request.resource.data.uid == uid && request.resource.data.role in ['Admin','Manager','Staff'] && request.resource.data.active is bool && text(request.resource.data.name) && text(request.resource.data.email) && request.resource.data.branchId in ['SINDHANUR','MASKI'] && (uid != request.auth.uid || (request.resource.data.role == 'Admin' && request.resource.data.active == true));
   }
   match /staffCustomers/{id} {
    allow get: if admin() || branchRecord(resource.data) || (own(resource.data) && resource.data.active == true);

@@ -1,11 +1,10 @@
-import { AppBackground } from "@/components/ui/tailwind-css-background-snippet";
-﻿import React from "react";
+import React from "react";
 import ReactDOM from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
-import App from "./App";
+import App from "./calling/App";
+import { InstallAppProvider } from "./calling/install";
 import { AuthProvider } from "./hooks";
-import "./styles.css";
-import './background.css';
+import "./calling/calling.css";
 
 if ("serviceWorker" in navigator && import.meta.env.PROD) {
   window.addEventListener("load", () => {
@@ -16,7 +15,9 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <BrowserRouter>
       <AuthProvider>
-        <AppBackground /><App />
+        <InstallAppProvider>
+          <App />
+        </InstallAppProvider>
       </AuthProvider>
     </BrowserRouter>
   </React.StrictMode>,
