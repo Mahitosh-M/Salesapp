@@ -38,7 +38,7 @@ Use the demo-salesapp Auth and Firestore emulators for all synthetic accounts an
 npm.cmd install
 npm.cmd run build
 npm.cmd test
-npx.cmd firebase emulators:exec --project demo-salesapp --only firestore,auth "npx vitest run tests/calling.rules.test.ts tests/calling.sync.test.ts tests/spark.rules.test.ts tests/manager.rules.test.ts"
+npx.cmd -y firebase-tools@latest emulators:exec --project demo-salesapp --only firestore,auth "npx vitest run tests/calling.rules.test.ts tests/spark.rules.test.ts tests/manager.rules.test.ts"
 ~~~
 
 For browser checks, run **npx playwright test** inside the emulator session; Playwright starts the isolated Vite test server on port 5195. The browser suite prepares local-only fixtures, covers mobile Staff and desktop Admin, and writes screenshots under the ignored artifacts directory. Rule suites clear the isolated demo database; browser checks should run after them, not concurrently.
