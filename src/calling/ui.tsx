@@ -7,7 +7,6 @@ export function CallingBrand() {
       <span className="calling-wordmark">
         Follow<span>Up</span>
       </span>
-      <small>Sankatmochan Pharma</small>
     </div>
   );
 }
