@@ -16,30 +16,19 @@ Staff can record **Call again**, **Unreachable**, or **Promised a date**. There 
 
 The automatic CISapp check is scheduled once daily at **12:00 PM IST (06:30 UTC)**. Admin and Staff both have **Check latest amounts** for an additional check. Normal login, reopening the app, switching tabs, saving a promise, and refreshing a list read Salesapp only.
 
-The check button queues a request in Salesapp. GitHub Actions polls Salesapp for pending requests every five minutes and contacts CISapp only when a request or the daily check is due. Requests present before the same source snapshot are fulfilled together, including multiple pages of requests. Requests arriving after that snapshot remain pending for the next check. Repeated taps while one person's request is pending do not create more requests. A transaction lease prevents overlapping source runs.
-
-The noon check and manual checks can be delayed by the GitHub scheduler. The button is a queued background check, not an immediate browser refresh. Failed checks retain the previous successful time and existing balances and are retried on subsequent worker ticks. The screen displays when CISapp was last checked. Staff can continue using the last checked data at any time.
+The check button queues a request in Salesapp. A CISapp-hosted worker checks this queue every five minutes. At noon IST, or after a Check request, it pushes saved Collections summaries to Salesapp. Repeated taps while a request is pending do not add requests. Requests arriving after the copied snapshot stay pending for the next tick. A transaction lease prevents overlapping runs. Staff can use the saved data at any time.
 
 ## Financial calculation and reads
 
-Each scheduled/manual check reads projected customer, invoice, payment, and credit-day settings in bounded pages at one pinned source snapshot. It fully reconciles each time so deleted payments and older corrections without timestamps are reflected. Overdue calculation follows the CISapp Collections page: customer outstanding less outstanding invoice amounts not yet due, including invoice late charges and payment cash discounts. Missing or invalid source financial totals stop publication instead of treating them as zero.
+CISapp maintains one compact summary per customer when customer balances, invoices or payments change. Credit-day policy changes rebuild affected summaries. Due-date buckets allow unpaid invoices to become overdue as time passes without rereading invoice history. The financial rules match the CISapp Collections page, including opening debt, invoice late charges, allocated payments and cash discounts.
 
-Projected source mirrors are Admin-only in Salesapp. Staff see branch-scoped calling documents and order follow-ups, never source mirrors or CISapp credentials. Only a current 25-record list, the signed-in profile, sync status, and that person's check request stay subscribed. Other list pages are loaded on demand. Firestore still charges applicable document, index, and security-rule reads; this design reduces repeated source reads rather than eliminating all reads. Each manual check adds a source reconciliation, so use it when recent changes need checking.
-
-Legacy source listeners and the former sales workspace are retained as historical code but are not mounted by src/main.tsx. The former 7 AM workflow is replaced by the noon/queued-request workflow. No Firebase billing change or Cloud Scheduler is introduced. No cross-app sign-in bridge is deployed; the Salesapp project remains on Spark.
+The daily/manual copy reads only saved summaries, initialization state and the credit-day policy; it does not scan original invoices or payments. Normal login, reopening, branch filters and promises read Salesapp only. Staff work and dismissed order follow-ups survive a new copy. Source-confirmed zero balances remove calling records. Firestore still charges summary reads, affected-customer maintenance reads, queue polling, writes and applicable index/security reads.
 
 ## Worker configuration
 
-Keep the existing GitHub repository secrets:
+The worker runs in CISapp as copyCisCollectionsToSales. Its dedicated keyless identity has user-approved read-only access to CISapp and read/write access to Salesapp, limited to each default database. No source password, staff password, private key, shared sign-in session or project-admin role is required. App login remains manual Salesapp login.
 
-- VITE_FIREBASE_CONFIG — Salesapp public web configuration JSON
-- VITE_CISAPP_FIREBASE_CONFIG — CISapp public web configuration JSON
-- SALESAPP_SYNC_EMAIL and SALESAPP_SYNC_PASSWORD — existing active Salesapp Admin
-- CISAPP_SYNC_EMAIL and CISAPP_SYNC_PASSWORD — existing CISapp Admin
-
-Passwords belong only in server-side secrets, never in VITE variables. The worker uses read-only source REST calls and holds source tokens in memory. The source account retains its existing permissions; no source rules are changed. The worker fails if either configured identity lacks the required Admin profile.
-
-The calling worker is scripts/calling-sync.ts; scripts/calling-preflight.mjs checks only Salesapp. The GitHub workflow is .github/workflows/daily-cisapp-sync.yml. The old sync runner remains historical and must not be scheduled alongside this one.
+The password-based GitHub sync schedule is retired. Legacy import scripts remain historical and must not be run alongside the summary push. Frontend public Firebase configuration remains required for building the apps.
 
 ## Local validation
 
@@ -58,7 +47,7 @@ The worker import check is **npm.cmd run sync:calling:check** with local public 
 
 ## Release status and order
 
-Admin and Staff use [manual Salesapp login](docs/CISAPP_ADMIN_SIGNIN.md). Deploy Salesapp rules and indexes before Hosting. The noon/manual balance worker requires SALESAPP_SYNC_EMAIL, SALESAPP_SYNC_PASSWORD, CISAPP_SYNC_EMAIL, and CISAPP_SYNC_PASSWORD in GitHub Actions secrets; these are not configured as of the release preparation. No live financial check has run. Main pushes verify the build; Hosting is published explicitly. Do not run the obsolete daily runner. Preserve all existing customers, invoices, payments, assignments, and historical follow-ups.
+Admin and Staff use [manual Salesapp login](docs/CISAPP_ADMIN_SIGNIN.md). Salesapp rules and indexes remain unchanged. Deploy and initialize the CISapp summary functions before enabling the push worker. Main pushes verify builds; Hosting is published explicitly. Preserve source financial records and existing staff work.
 
 See [calling security audit](docs/CALLING_SECURITY_AUDIT.json) and [validation](docs/CALLING_VALIDATION.md). Earlier audits in docs describe the historical workspace.
 
