@@ -28,7 +28,6 @@ import { useAuth } from "../hooks";
 import { salesDb } from "../firebase";
 import {
   listenCalls,
-  requestCallingCheck,
   saveCall,
   callingUsers,
   saveCallingUser,
@@ -69,7 +68,6 @@ export default function CallingApp() {
       <main className="calling-login">
         <CallingBrand />
         <h1>Opening FollowUp</h1>
-        <p>Opening your calling workspace…</p>
       </main>
     );
   if (!profile) return <CallingLogin error={error} />;
@@ -121,7 +119,6 @@ function CallingLogin({ error }: { error: string }) {
     <main className="calling-login">
       <CallingBrand />
       <InstallAppControl />
-      <span className="calling-eyebrow">YOUR CALLING DESK</span>
       <h1>Sign in</h1>
 
       <div
@@ -187,39 +184,17 @@ function CallingWorkspace({ profile }: { profile: Profile }) {
     if (tab) setCallTab(tab);
     setMenuOpen(false);
   }
-  const [meta, setMeta] = useState<Record<string, any>>({}),
-    [request, setRequest] = useState<Record<string, any>>({}),
-    [error, setError] = useState(""),
-    [checking, setChecking] = useState(false);
-  useEffect(() => {
-    const fail = (e: Error) => setError(e.message);
-    const a = onSnapshot(
-      doc(salesDb, "callingSyncState", "current"),
-      (s) => setMeta(s.data() || {}),
-      fail,
-    );
-    const b = onSnapshot(
-      doc(salesDb, "callingCheckRequests", profile.uid),
-      (s) => setRequest(s.data() || {}),
-      fail,
-    );
-    return () => {
-      a();
-      b();
-    };
-  }, [profile.uid]);
-  async function check() {
-    setChecking(true);
-    setError("");
-    try {
-      await requestCallingCheck();
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setChecking(false);
-    }
-  }
-  const waiting = request.status === "PENDING";
+  const [meta, setMeta] = useState<Record<string, any>>({});
+  const [error, setError] = useState("");
+  useEffect(
+    () =>
+      onSnapshot(
+        doc(salesDb, "callingSyncState", "current"),
+        (s) => setMeta(s.data() || {}),
+        (e) => setError(e.message),
+      ),
+    [],
+  );
   return (
     <div className="calling-shell">
       <header className="calling-header">
@@ -262,7 +237,7 @@ function CallingWorkspace({ profile }: { profile: Profile }) {
           <span>
             <strong>
               {meta.lastReadTime
-                ? "CISapp checked " +
+                ? "Updated " +
                   new Date(meta.lastReadTime).toLocaleString("en-IN", {
                     timeZone: "Asia/Kolkata",
                     day: "2-digit",
@@ -270,51 +245,20 @@ function CallingWorkspace({ profile }: { profile: Profile }) {
                     hour: "2-digit",
                     minute: "2-digit",
                   })
-                : "Waiting for the first CISapp check"}
+                : "No update yet"}
             </strong>
             <small>Daily · 12 PM IST</small>
           </span>
         </div>
-        <button
-          className="secondary"
-          onClick={() => void check()}
-          disabled={checking || waiting}
-          aria-label={
-            waiting
-              ? "Check requested"
-              : checking
-                ? "Requesting…"
-                : "Check latest amounts"
-          }
-        >
-          <RefreshCw size={16} />
-          <span className="calling-check-full">
-            {waiting
-              ? "Check requested"
-              : checking
-                ? "Requesting…"
-                : "Check latest amounts"}
-          </span>
-          <span className="calling-check-short" aria-hidden="true">
-            {waiting ? "Requested" : checking ? "Checking…" : "Check"}
-          </span>
-        </button>
       </div>
-      {waiting && (
-        <p role="status" className="calling-notice">
-          Check queued.
-        </p>
-      )}
       {meta.status === "RUNNING" && (
         <p role="status" className="calling-notice">
-          Checking latest amounts…
+          Updating…
         </p>
       )}
       {(error || meta.status === "FAILED") && (
         <p role="alert" className="calling-error">
-          {error ||
-            meta.error ||
-            "The latest source check failed. Previous amounts are still shown."}
+          {error || meta.error || "Update failed"}
         </p>
       )}
       <nav className="calling-main-nav" aria-label="Main navigation">
@@ -433,10 +377,6 @@ function CallingWorkspace({ profile }: { profile: Profile }) {
       ) : (
         <People />
       )}
-      <footer className="calling-footer">
-        Payment balances come from CISapp. A promise holds calls until its date;
-        only CISapp can confirm payment.
-      </footer>
     </div>
   );
 }
@@ -531,7 +471,6 @@ function CallList({
                 ? "Promises on hold"
                 : "All overdue customers"}
           </h1>
-
         </div>
         <button
           className="secondary calling-refresh"
@@ -619,7 +558,6 @@ function CallList({
                 ? "No promises on hold"
                 : "No customers on this page"}
           </h2>
-
         </div>
       ) : (
         <div className="calling-list">
@@ -639,11 +577,7 @@ function CallList({
                     </p>
                   </div>
                   <span className={"calling-status " + state.toLowerCase()}>
-                    {state === "PROMISED"
-                      ? "Promised"
-                      : state === "UNREACHABLE"
-                        ? "Unreachable"
-                        : "Call"}
+                    {state === "PROMISED" ? "Promised" : "Call"}
                   </span>
                 </div>
                 <div className="calling-facts">
@@ -657,11 +591,9 @@ function CallList({
                     <strong>
                       {age === null ? "No payment recorded" : age + " days ago"}
                     </strong>
-                    <small>
-                      {row.lastPaymentDate
-                        ? formatDate(row.lastPaymentDate)
-                        : "Call first · no recorded payment"}
-                    </small>
+                    {row.lastPaymentDate && (
+                      <small>{formatDate(row.lastPaymentDate)}</small>
+                    )}
                   </div>
                 </div>
                 {row.followUpStatus === "PROMISED" && (
@@ -671,14 +603,15 @@ function CallList({
                     }
                   >
                     <CalendarDays size={16} />
-                    {state === "CALL"
-                      ? "Promise due — call again"
-                      : "Calling on hold until"}{" "}
+                    {state === "CALL" ? "Promise due" : "Promised until"}{" "}
                     {formatDate(row.promiseDate)} · {money(row.promiseAmount)}{" "}
-                    promised (reference)
+                    promised
                   </p>
                 )}
-                {row.notes && <p className="calling-note">{row.notes}</p>}
+                {row.notes &&
+                  !/^automatically (created|generated|planned)\b/i.test(
+                    row.notes,
+                  ) && <p className="calling-note">{row.notes}</p>}
                 {row.lastContactName && (
                   <small className="calling-last-contact">
                     Last response by {row.lastContactName}
@@ -786,10 +719,7 @@ function FollowUp({
   customer: CallingCustomer;
   onClose: () => void;
 }) {
-  const [status, setStatus] = useState<"PROMISED" | "UNREACHABLE" | "CALL">(
-      customer.followUpStatus,
-    ),
-    [date, setDate] = useState(customer.promiseDate || indiaDate()),
+  const [date, setDate] = useState(customer.promiseDate || indiaDate()),
     [amount, setAmount] = useState(
       String(customer.promiseAmount || customer.overdueAmount),
     ),
@@ -803,9 +733,8 @@ function FollowUp({
     try {
       await saveCall(
         customer.id,
-        status,
-        status === "PROMISED" ? date : "",
-        status === "PROMISED" ? Number(amount) : 0,
+        date,
+        Number(amount),
         notes,
         customer.revision,
       );
@@ -824,45 +753,30 @@ function FollowUp({
       </p>
       <form onSubmit={submit}>
         <label>
-          Call outcome
-          <select
-            value={status}
-            onChange={(e) => setStatus(e.target.value as typeof status)}
-          >
-            <option value="CALL">Call again</option>
-            <option value="UNREACHABLE">Unreachable</option>
-            <option value="PROMISED">Promised a date</option>
-          </select>
+          Promise date
+          <input
+            aria-label="Promise date"
+            type="date"
+            min={indiaDate()}
+            required
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+          />
         </label>
-        {status === "PROMISED" && (
-          <>
-            <label>
-              Promise date
-              <input
-                aria-label="Promise date"
-                type="date"
-                min={indiaDate()}
-                required
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-              />
-            </label>
-            <label>
-              Promised amount (reference only)
-              <input
-                aria-label="Promised amount"
-                type="number"
-                min="0.01"
-                step="0.01"
-                max={Math.max(customer.totalPending, customer.promiseAmount)}
-                required
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-              />
-            </label>
+        <label>
+          Promised amount
+          <input
+            aria-label="Promised amount"
+            type="number"
+            min="0.01"
+            step="0.01"
+            max={Math.max(customer.totalPending, customer.promiseAmount)}
+            required
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+          />
+        </label>
 
-          </>
-        )}
         <label>
           Call notes (optional)
           <textarea
@@ -911,7 +825,6 @@ function People() {
         <div>
           <span className="calling-eyebrow">ADMINISTRATION</span>
           <h1>Staff & branch access</h1>
-
         </div>
         <button onClick={() => setEdit(null)}>
           <Users size={17} />
@@ -1166,7 +1079,6 @@ function OrderFollowUps({ profile }: { profile: Profile }) {
         <div>
           <span className="calling-eyebrow">CUSTOMER RELATIONSHIPS</span>
           <h1>Order follow-ups</h1>
-
         </div>
       </div>
       {profile.role === "Admin" && (
@@ -1233,11 +1145,9 @@ function OrderFollowUps({ profile }: { profile: Profile }) {
                     <strong>
                       {days === null ? "No order recorded" : days + " days ago"}
                     </strong>
-                    <small>
-                      {row.lastOrderDate
-                        ? formatDate(row.lastOrderDate)
-                        : "Checked in CISapp"}
-                    </small>
+                    {row.lastOrderDate && (
+                      <small>{formatDate(row.lastOrderDate)}</small>
+                    )}
                   </div>
                   {row.dueDate && (
                     <div>
@@ -1246,7 +1156,10 @@ function OrderFollowUps({ profile }: { profile: Profile }) {
                     </div>
                   )}
                 </div>
-                {row.notes && <p className="calling-note">{row.notes}</p>}
+                {row.notes &&
+                  !/^automatically (created|generated|planned)\b/i.test(
+                    row.notes.trim(),
+                  ) && <p className="calling-note">{row.notes}</p>}
                 <div className="calling-actions">
                   {phone.length >= 7 ? (
                     <a

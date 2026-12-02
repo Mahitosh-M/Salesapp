@@ -5,7 +5,7 @@ export const BRANCH_LABEL: Record<CallingBranch, string> = {
   MASKI: "ASHOKA · Maski",
 };
 export const FIRST_CALL_DATE = "0001-01-01";
-export type CallingStatus = "CALL" | "UNREACHABLE" | "PROMISED";
+export type CallingStatus = "CALL" | "PROMISED";
 export type CallingCustomer = {
   id: string;
   customerId: string;
@@ -76,7 +76,7 @@ export function callState(
 ) {
   if (row.followUpStatus === "PROMISED")
     return row.promiseDate > asOf ? "PROMISED" : "CALL";
-  return row.followUpStatus;
+  return "CALL";
 }
 export function compareCalls(
   a: Pick<CallingCustomer, "lastPaymentSort" | "overdueAmount" | "name">,

@@ -41,7 +41,7 @@ service cloud.firestore {
     && d.branchId in ['SINDHANUR','MASKI'] && d.active is bool && d.totalPending is number && d.totalPending >= 0 && d.totalPending <= 1000000000000
     && d.overdueAmount is number && d.overdueAmount >= 0 && d.overdueAmount <= d.totalPending && d.active == (d.overdueAmount > 0)
     && (d.lastPaymentDate == null || date(d.lastPaymentDate)) && d.lastPaymentSort == (d.lastPaymentDate == null ? '0001-01-01' : d.lastPaymentDate)
-    && shortText(d.sourceAsOf,40) && d.followUpStatus in ['CALL','UNREACHABLE','PROMISED'] && shortText(d.promiseDate,10) && d.promiseAmount is number && d.promiseAmount >= 0 && d.promiseAmount <= 1000000000000
+    && shortText(d.sourceAsOf,40) && d.followUpStatus in ['CALL','PROMISED'] && shortText(d.promiseDate,10) && d.promiseAmount is number && d.promiseAmount >= 0 && d.promiseAmount <= 1000000000000
     && shortText(d.nextCallDate,10) && (d.promiseDueAt == null || d.promiseDueAt is timestamp)
     && shortText(d.lastContactBy,180) && shortText(d.lastContactName,180) && (d.lastContactAt == null || d.lastContactAt is timestamp) && shortText(d.notes,1000) && d.revision is int && d.revision >= 0;}
   match /callingCustomers/{id}{
@@ -49,7 +49,7 @@ service cloud.firestore {
    allow list: if bounded() && callingBranch(resource.data.branchId) && (admin() || resource.data.active == true);
    allow create: if admin() && validCallingCustomer(request.resource.data,id);
    allow update: if validCallingCustomer(request.resource.data,id) && (admin() || (
-    staff() && callingBranch(resource.data.branchId) && resource.data.active == true && validPromise(request.resource.data)
+    staff() && callingBranch(resource.data.branchId) && resource.data.active == true && request.resource.data.followUpStatus == 'PROMISED' && validPromise(request.resource.data)
     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['followUpStatus','promiseDate','promiseAmount','nextCallDate','promiseDueAt','lastContactBy','lastContactName','lastContactAt','notes','revision'])
     && request.resource.data.lastContactBy == request.auth.uid && request.resource.data.lastContactName == profile().name && request.resource.data.lastContactAt == request.time && request.resource.data.revision == resource.data.revision+1));
    allow delete: if admin();
@@ -65,24 +65,9 @@ service cloud.firestore {
    allow create: if admin() && validOrderFollowUp(request.resource.data,id);
    allow update: if validOrderFollowUp(request.resource.data,id) && (admin() || (staff() && callingBranch(resource.data.branchId) && resource.data.dismissed == false && request.resource.data.dismissed == true && request.resource.data.dismissedBy == request.auth.uid && request.resource.data.dismissedAt == request.time && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['dismissed','dismissedBy','dismissedAt'])));
   }
-  function validCheckRequest(d,uid){return d.keys().hasAll(['requestedBy','requestedAt','status','processedAt']) && d.keys().hasOnly(['requestedBy','requestedAt','status','processedAt']) && d.requestedBy == uid && identifier(uid) && d.requestedAt is timestamp && d.status in ['PENDING','COMPLETE'] && (d.processedAt == null || d.processedAt is timestamp);}
-  match /callingCheckRequests/{uid}{
-   allow get: if caller() && (request.auth.uid == uid || admin());
-   allow list: if admin() && bounded();
-   allow create: if caller() && request.auth.uid == uid && validCheckRequest(request.resource.data,uid) && request.resource.data.status == 'PENDING' && request.resource.data.requestedAt == request.time && request.resource.data.processedAt == null;
-   allow update: if validCheckRequest(request.resource.data,uid) && (
-     (caller() && request.auth.uid == uid && resource.data.status == 'COMPLETE' && request.resource.data.status == 'PENDING' && request.resource.data.requestedAt == request.time && request.resource.data.processedAt == null)
-     || (admin() && request.resource.data.requestedBy == resource.data.requestedBy && request.resource.data.requestedAt == resource.data.requestedAt && request.resource.data.status == 'COMPLETE' && request.resource.data.processedAt == request.time));
-  }
   match /callingSyncState/{id}{
    allow get: if caller() && id == 'current';
    allow create,update: if admin() && id == 'current' && request.resource.data.keys().hasOnly(['status','runId','lockUntil','lastAttempt','error','lastReadTime','lastSuccessfulAt','fullCheckDay','lastScheduledSlot','sourceRecords','customerCount','callingSchemaVersion']) && request.resource.data.status in ['RUNNING','SUCCESS','FAILED'] && shortText(request.resource.data.error,500);
-  }
-  match /{callingSourceCollection}/{id}{
-   allow get: if admin() && callingSourceCollection.matches('callingSource_(customers|invoices|payments|settings)');
-   allow list: if admin() && bounded() && callingSourceCollection.matches('callingSource_(customers|invoices|payments|settings)');
-   allow create,update: if admin() && callingSourceCollection.matches('callingSource_(customers|invoices|payments|settings)') && request.resource.data.keys().hasOnly(['payload','seenRun']) && request.resource.data.payload is map && shortText(request.resource.data.seenRun,180);
-   allow delete: if admin() && callingSourceCollection.matches('callingSource_(customers|invoices|payments|settings)');
   }
   match /users/{uid} {
    allow get: if signedIn() && (request.auth.uid == uid || admin() || (branchRecord(resource.data) && resource.data.role == 'Staff'));

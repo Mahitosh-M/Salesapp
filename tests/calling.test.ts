@@ -99,9 +99,9 @@ describe("Calling workflow", () => {
     expect(row.promiseAmount).toBe(500);
   });
   it("keeps unreachable customers eligible for calling", () =>
-    expect(callState({ followUpStatus: "UNREACHABLE", promiseDate: "" })).toBe(
-      "UNREACHABLE",
-    ));
+    expect(
+      callState({ followUpStatus: "UNREACHABLE" as any, promiseDate: "" }),
+    ).toBe("CALL"));
   it("validates real promise dates and reference amounts", () => {
     expect(() =>
       validatePromise("2026-12-03", 500, 1000, "2026-12-02"),

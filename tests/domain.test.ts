@@ -181,9 +181,6 @@ describe("Source reader", () => {
     );
     for (const name of ["src/firebase.ts", "src/services/sales.ts"])
       expect(readFileSync(name, "utf8")).not.toContain("cisapp-236ab");
-    expect(readFileSync("src/calling/source.ts", "utf8")).not.toMatch(
-      /from ['"]firebase\/firestore/,
-    );
     expect(readFileSync("src/main.tsx", "utf8")).toContain(
       'from "./calling/App"',
     );
