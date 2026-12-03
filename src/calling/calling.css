@@ -1248,20 +1248,9 @@ body {
   }
 }
 
-.calling-login .calling-login-modes {
-  flex-wrap: nowrap;
-  margin-top: 24px;
-}
-.calling-login .calling-login-modes button {
-  margin: 0;
-  width: auto;
-  flex: 1;
-}
-.calling-login .calling-login-modes button.secondary {
-  background: transparent;
-  border-color: #9b7ac2;
-  color: #eee4ff;
-}
+
+
+
 
 .calling-card .calling-facts { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .calling-card .calling-facts strong { font-size: clamp(17px, 4.4vw, 24px); overflow-wrap: anywhere; }

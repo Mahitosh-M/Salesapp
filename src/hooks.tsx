@@ -30,7 +30,7 @@ const AuthContext = createContext<{
   profile: Profile | null;
   loading: boolean;
   error: string;
-  login: (e: string, p: string, mode?: "Staff" | "Admin") => Promise<void>;
+  login: (e: string, p: string) => Promise<void>;
   logout: () => Promise<void>;
 }>({
   profile: null,
@@ -125,11 +125,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         profile,
         loading,
         error,
-        login: async (e, p, mode = "Staff") => {
+        login: async (e, p) => {
           assertLoginInput(e, p);
           setError("");
           const normalizedEmail = e.trim().toLowerCase();
-          await withLoginRateLimit(mode + ":" + normalizedEmail, async () => {
+          await withLoginRateLimit("login:" + normalizedEmail, async () => {
             await signInWithEmailAndPassword(salesAuth, normalizedEmail, p);
           });
         },

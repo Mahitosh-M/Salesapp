@@ -98,7 +98,6 @@ function CallingLogin({ error }: { error: string }) {
   const { login } = useAuth();
   const [email, setEmail] = useState(""),
     [password, setPassword] = useState(""),
-    [loginMode, setLoginMode] = useState<"Staff" | "Admin">("Staff"),
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState("");
   async function submit(e: FormEvent) {
@@ -106,7 +105,7 @@ function CallingLogin({ error }: { error: string }) {
     setBusy(true);
     setMessage("");
     try {
-      await login(email, password, loginMode);
+      await login(email, password);
     } catch (e) {
       setMessage((e as Error).message);
     } finally {
@@ -118,27 +117,6 @@ function CallingLogin({ error }: { error: string }) {
       <CallingBrand />
       <InstallAppControl />
       <h1>Sign in</h1>
-
-      <div
-        className="calling-tabs calling-login-modes"
-        aria-label="Sign-in type"
-      >
-        {(["Staff", "Admin"] as const).map((mode) => (
-          <button
-            type="button"
-            key={mode}
-            aria-pressed={loginMode === mode}
-            className={loginMode === mode ? "selected" : "secondary"}
-            onClick={() => {
-              setLoginMode(mode);
-              setPassword("");
-              setMessage("");
-            }}
-          >
-            {mode}
-          </button>
-        ))}
-      </div>
 
       <form onSubmit={submit}>
         <label>

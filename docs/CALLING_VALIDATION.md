@@ -1,3 +1,5 @@
+Unified sign-in: the login page has one email/password form. The trusted account profile determines Admin or Staff access automatically. The browser tests sign in both roles without selecting a mode.
+
 Current behavior (3 December 2026): manual sign-in uses browser session persistence. Admin and Staff remain signed in after refresh in the same tab. Explicit logout clears sign-in and remains logged out after refresh. Earlier in-memory/reload-sign-out notes below describe previous releases.
 
 # Calling release validation

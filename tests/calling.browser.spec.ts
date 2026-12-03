@@ -163,8 +163,8 @@ test.beforeAll(async () => {
 test.afterAll(async () => env.cleanup());
 async function login(page: any, role = "caller") {
   await page.goto("/");
-  if (role === "admin")
-    await page.getByRole("button", { name: "Admin", exact: true }).click();
+  await expect(page.getByRole("button", {name:"Admin",exact:true})).toHaveCount(0);
+  await expect(page.getByRole("button", {name:"Staff",exact:true})).toHaveCount(0);
   await page.getByLabel("Email", { exact: true }).fill(role + "@calling.test");
   await page.getByLabel("Password", { exact: true }).fill("CallingDemo2026!");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
