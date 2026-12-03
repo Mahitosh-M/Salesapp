@@ -48,7 +48,7 @@ const money = (value: number) =>
     style: "currency",
     currency: "INR",
     minimumFractionDigits: 0,
-    maximumFractionDigits: 2,
+    maximumFractionDigits: 0,
   }).format(value);
 const formatDate = (value: string) =>
   value
