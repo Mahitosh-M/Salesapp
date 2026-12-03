@@ -1,3 +1,5 @@
+Current behavior (3 December 2026): manual sign-in uses browser session persistence. Admin and Staff remain signed in after refresh in the same tab. Explicit logout clears sign-in and remains logged out after refresh. Earlier in-memory/reload-sign-out notes below describe previous releases.
+
 # Calling release validation
 
 Validated on 2 December 2026. Final behavior follows the user's manual-login instruction: Admin and Staff sign in to Salesapp, no cross-app Admin bridge is published, and a full page reload requires signing in again. Existing Salesapp account passwords are unchanged. Matching CISapp credentials must be configured separately.

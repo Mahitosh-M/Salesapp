@@ -360,7 +360,7 @@ test("Staff mobile: branch isolation, promise-only form and persistent follow-up
     }),
   ).toHaveCount(0);
   await page.reload();
-  await login(page);
+  await expect(page.getByRole("heading", {name:"Call now",exact:true})).toBeVisible();
   await page.getByRole("button", { name: "Follow-ups", exact: true }).click();
   await expect(
     page.getByRole("heading", {
@@ -477,7 +477,7 @@ test("Install option supports browser prompts and fallback instructions", async 
     page.getByRole("button", { name: /Install app|App installed/ }),
   ).toHaveCount(0);
 });
-test("Admin logs in manually without source requests and signs in again after reload", async ({
+test("Admin remains signed in after refresh and logout survives refresh", async ({
   page,
 }) => {
   const sourceRequests: string[] = [];
@@ -493,9 +493,10 @@ test("Admin logs in manually without source requests and signs in again after re
     page.getByRole("combobox", { name: "Branch", exact: true }),
   ).toHaveValue("all");
   await page.reload();
-  await expect(
-    page.getByRole("button", { name: "Sign in", exact: true }),
-  ).toBeVisible();
+  await expect(page.getByRole("combobox", {name:"Branch",exact:true})).toHaveValue("all");
+  await page.locator(".calling-header").getByRole("button", {name:"Sign out",exact:true}).click();
+  await page.reload();
+  await expect(page.getByRole("button", {name:"Sign in",exact:true})).toBeVisible();
   expect(sourceRequests).toEqual([]);
 });
 

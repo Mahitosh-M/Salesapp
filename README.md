@@ -24,7 +24,7 @@ CISapp reads source financial records once daily at 11:58 AM IST using a consist
 
 ## Worker configuration
 
-The worker runs in CISapp as copyCisCollectionsToSales. Its dedicated keyless identity has user-approved read-only access to CISapp and read/write access to Salesapp, limited to each default database. No source password, staff password, private key, shared sign-in session or project-admin role is required. App login remains manual Salesapp login.
+The worker runs in CISapp as copyCisCollectionsToSales. Its dedicated keyless identity has user-approved read-only access to CISapp and read/write access to Salesapp, limited to each default database. No source password, staff password, private key, shared sign-in session or project-admin role is required. App login remains manual Salesapp login. Sign-in survives refresh within the same tab using session persistence; explicit logout clears it.
 
 The password-based GitHub sync schedule is retired. Legacy import scripts remain historical and must not be run alongside the summary push. Frontend public Firebase configuration remains required for building the apps.
 
