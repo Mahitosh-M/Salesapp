@@ -1067,32 +1067,6 @@
           "order": "DESCENDING"
         },
         {
-          "fieldPath": "__name__",
-          "order": "ASCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "callingCustomers",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "active",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "branchId",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "lastPaymentSort",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "overdueAmount",
-          "order": "DESCENDING"
-        },
-        {
           "fieldPath": "nextCallDate",
           "order": "ASCENDING"
         },
@@ -1142,6 +1116,112 @@
         },
         {
           "fieldPath": "lastOrderSort",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "__name__",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "callingCustomers",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "active",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "branchId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "followUpStatus",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "lastPaymentSort",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "overdueAmount",
+          "order": "DESCENDING"
+        },
+        {
+          "fieldPath": "nextCallDate",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "__name__",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "callingCustomers",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "active",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "branchId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "prioritySort",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "lastPaymentSort",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "overdueAmount",
+          "order": "DESCENDING"
+        },
+        {
+          "fieldPath": "nextCallDate",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "__name__",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "callingCustomers",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "active",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "branchId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "followUpStatus",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "prioritySort",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "lastPaymentSort",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "overdueAmount",
+          "order": "DESCENDING"
+        },
+        {
+          "fieldPath": "nextCallDate",
           "order": "ASCENDING"
         },
         {

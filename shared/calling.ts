@@ -1,11 +1,11 @@
 export const CALLING_BRANCHES = ["SINDHANUR", "MASKI"] as const;
 export type CallingBranch = (typeof CALLING_BRANCHES)[number];
 export const BRANCH_LABEL: Record<CallingBranch, string> = {
-  SINDHANUR: "SMPA · Sindhanur",
-  MASKI: "ASHOKA · Maski",
+  SINDHANUR: "SMPA",
+  MASKI: "ASHOKA",
 };
 export const FIRST_CALL_DATE = "0001-01-01";
-export type CallingStatus = "CALL" | "PROMISED";
+export type CallingStatus = "CALL" | "PROMISED" | "UNREACHABLE";
 export type CallingCustomer = {
   id: string;
   customerId: string;
@@ -17,6 +17,11 @@ export type CallingCustomer = {
   totalPending: number;
   overdueAmount: number;
   lastPaymentDate: string | null;
+  oldestDueDate?: string | null;
+  critical?: boolean;
+  prioritySort?: number;
+  lastReceiptAt?: string | null;
+  promiseRecordedAt?: any;
   lastPaymentSort: string;
   sourceAsOf: string;
   followUpStatus: CallingStatus;

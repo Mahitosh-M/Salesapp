@@ -26,7 +26,7 @@ import {
   type CallingCustomer,
 } from "../../shared/calling";
 import type { Profile } from "../../shared/schema";
-export type CallTab = "pending" | "promised" | "all";
+export type CallTab = "pending" | "promised";
 export function callQuery(
   profile: Profile,
   tab: CallTab,
@@ -43,14 +43,17 @@ export function callQuery(
     where("active", "==", true),
     where("branchId", "in", branches),
   ];
-  if (tab !== "all") {
-    c.push(
-      where("lastPaymentSort", ">=", FIRST_CALL_DATE),
-      where("nextCallDate", tab === "pending" ? "<=" : ">", day),
-    );
-  }
-  c.push(orderBy("lastPaymentSort", "asc"), orderBy("overdueAmount", "desc"));
-  if (tab !== "all") c.push(orderBy("nextCallDate", "asc"));
+  c.push(
+    where("lastPaymentSort", ">=", FIRST_CALL_DATE),
+    ...(tab === "pending" ? [where("nextCallDate", "<=", day)] : []),
+  );
+  if (tab === "promised") c.push(where("followUpStatus", "==", "PROMISED"));
+  c.push(
+    orderBy("prioritySort", "asc"),
+    orderBy("lastPaymentSort", "asc"),
+    orderBy("overdueAmount", "desc"),
+    orderBy("nextCallDate", "asc"),
+  );
   c.push(
     orderBy("__name__"),
     ...(cursor ? [startAfter(cursor)] : []),
@@ -84,6 +87,7 @@ export function listenCalls(
 }
 export async function saveCall(
   id: string,
+  status: "PROMISED" | "UNREACHABLE",
   promiseDate = "",
   promiseAmount = 0,
   notes = "",
@@ -106,19 +110,35 @@ export async function saveCall(
       throw new Error(
         "Another caller updated this customer. Refresh and review their response.",
       );
-    validatePromise(
-      promiseDate,
-      promiseAmount,
-      Math.max(row.totalPending, row.promiseAmount),
-    );
+    if (row.critical) {
+      tx.update(ref, {
+        notes: notes.trim(),
+        lastContactBy: user.uid,
+        lastContactName: p.name,
+        lastContactAt: serverTimestamp(),
+        revision: row.revision + 1,
+      });
+      return;
+    }
+    if (status === "PROMISED")
+      validatePromise(
+        promiseDate,
+        promiseAmount,
+        Math.max(row.totalPending, row.promiseAmount),
+      );
     tx.update(ref, {
-      followUpStatus: "PROMISED",
-      promiseDate,
-      promiseAmount,
-      nextCallDate: promiseDate,
-      promiseDueAt: Timestamp.fromDate(
-        new Date(promiseDate + "T00:00:00+05:30"),
-      ),
+      promiseRecordedAt: status === "PROMISED" ? serverTimestamp() : null,
+      followUpStatus: status,
+      promiseDate: status === "PROMISED" ? promiseDate : "",
+      promiseAmount: status === "PROMISED" ? promiseAmount : 0,
+      nextCallDate:
+        status === "PROMISED" && promiseDate > indiaDate()
+          ? promiseDate
+          : indiaDate(new Date(Date.now() + 86400000)),
+      promiseDueAt:
+        status === "PROMISED"
+          ? Timestamp.fromDate(new Date(promiseDate + "T00:00:00+05:30"))
+          : null,
       lastContactBy: user.uid,
       lastContactName: p.name,
       lastContactAt: serverTimestamp(),

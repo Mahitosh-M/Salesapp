@@ -21,3 +21,9 @@ Four Firestore emulator checks passed for canonical due-date balances, day rollo
 Noon-only update: Log call now saves promises only; manual Check controls, request subscriptions, request permissions, source importer and preflight code are removed. Existing historical data is retained. Installation controls disappear when installed, including after reload. Generated follow-up notes and explanatory footer text are hidden. Payment-after-copy behavior is covered by an emulator test: unchanged today, removed after the next noon copy when fully paid.
 
 Noon-only release checks passed: 71 ordinary unit tests, 24 calling security-rule tests, all four browser tests, the production PWA test and four CISapp summary/copy emulator cases. Browser fixtures are isolated from preceding rule tests. No production test customers, payments or invoices were created.
+
+## Shared queue update — 3 December 2026
+
+The shared queue supports Unreachable and Promised payment. Promised is view only; overdue promises become red CRITICAL records first in Call now until a positive receipt recorded after the promise is copied at noon. Search and the duplicate All overdue view are removed. Customer cards show name/area together, branch labels only, and three fact tiles including oldest unpaid due date.
+
+Validation: production build, 11 queue unit cases, 25 permission emulator cases, three CISapp snapshot/copy emulator cases, and browser coverage for shared responses and critical views. Existing live rows received only the new metadata fields, with update-time preconditions; balances and Staff responses were preserved.
