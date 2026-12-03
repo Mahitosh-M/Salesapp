@@ -519,7 +519,7 @@ function CallList({
                   <div>
                     <span>OVERDUE AMOUNT</span>
                     <strong>{money(row.overdueAmount)}</strong>
-                    <small>Total pending {money(row.totalPending)}</small>
+                    <small>Total pending <b className="calling-pending-amount">{money(row.totalPending)}</b></small>
                   </div>
                   <div>
                     <span>LAST PAYMENT</span>

@@ -1255,6 +1255,7 @@ body {
 .calling-card .calling-facts { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .calling-card .calling-facts strong { font-size: clamp(17px, 4.4vw, 24px); overflow-wrap: anywhere; }
 .calling-card .calling-facts small { font-size: 12px; }
+.calling-card .calling-facts .calling-pending-amount { color: #fff; font-weight: 700; }
 .calling-card .calling-facts .calling-due-red { color: #ff626b; }
 
 .calling-name-area { display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 10px; }
