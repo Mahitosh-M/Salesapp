@@ -32,26 +32,34 @@ service cloud.firestore {
   function shortText(s,n){return s is string && s.size() <= n;}
   function twoDigits(n){return n < 10 ? '0'+string(n) : string(n);}
   function businessDay(t){let d=t+duration.value(330,'m');return string(d.year())+'-'+twoDigits(d.month())+'-'+twoDigits(d.day());}
-  function validPromise(d){return d.followUpStatus == 'PROMISED'
-    ? (date(d.promiseDate) && d.promiseDate >= businessDay(request.time) && d.promiseAmount > 0 && (d.promiseAmount <= d.totalPending || d.promiseAmount == resource.data.promiseAmount) && d.nextCallDate == d.promiseDate && d.promiseDueAt is timestamp && d.promiseDate == businessDay(d.promiseDueAt) && (d.promiseDueAt+duration.value(330,'m')).hours() == 0 && (d.promiseDueAt+duration.value(330,'m')).minutes() == 0 && (d.promiseDueAt+duration.value(330,'m')).seconds() == 0 && d.promiseDueAt <= request.time+duration.value(366,'d'))
-    : (d.promiseDate == '' && d.promiseAmount == 0 && d.nextCallDate == '0001-01-01' && d.promiseDueAt == null);}
+  function validPromise(d){
+   let today=businessDay(request.time); let tomorrow=businessDay(request.time+duration.value(1,'d'));
+   return d.promiseAmount is number && d.promiseAmount >= 0 && date(d.nextCallDate) && (d.followUpStatus == 'PROMISED'
+    ? (date(d.promiseDate) && d.promiseDate >= today && d.promiseAmount > 0 && (d.promiseAmount <= d.totalPending || d.promiseAmount == resource.data.promiseAmount) && d.nextCallDate == (d.promiseDate > today ? d.promiseDate : tomorrow) && d.promiseRecordedAt == request.time && d.promiseDueAt is timestamp && d.promiseDate == businessDay(d.promiseDueAt) && (d.promiseDueAt+duration.value(330,'m')).hours() == 0 && (d.promiseDueAt+duration.value(330,'m')).minutes() == 0 && (d.promiseDueAt+duration.value(330,'m')).seconds() == 0 && d.promiseDueAt <= request.time+duration.value(366,'d'))
+    : (d.followUpStatus == 'UNREACHABLE' && d.promiseDate == '' && d.promiseAmount == 0 && d.nextCallDate == tomorrow && d.promiseDueAt == null && d.promiseRecordedAt == null));}
+  function callAvailable(){let state=/databases/$(database)/documents/callingSyncState/current; return resource.data.nextCallDate <= (exists(state) ? get(state).data.get('fullCheckDay',businessDay(request.time)) : businessDay(request.time));}
   function validCallingCustomer(d,id){return d.keys().hasAll(['customerId','name','phone','area','branchId','active','totalPending','overdueAmount','lastPaymentDate','lastPaymentSort','sourceAsOf','followUpStatus','promiseDate','promiseAmount','nextCallDate','promiseDueAt','lastContactBy','lastContactName','lastContactAt','notes','revision'])
-    && d.keys().hasOnly(['customerId','name','phone','area','branchId','active','totalPending','overdueAmount','lastPaymentDate','lastPaymentSort','sourceAsOf','followUpStatus','promiseDate','promiseAmount','nextCallDate','promiseDueAt','lastContactBy','lastContactName','lastContactAt','notes','revision'])
+    && d.keys().hasOnly(['customerId','name','phone','area','branchId','active','totalPending','overdueAmount','lastPaymentDate','lastPaymentSort','oldestDueDate','critical','prioritySort','lastReceiptAt','promiseRecordedAt','sourceAsOf','followUpStatus','promiseDate','promiseAmount','nextCallDate','promiseDueAt','lastContactBy','lastContactName','lastContactAt','notes','revision'])
     && d.customerId == id && identifier(id) && shortText(d.name,180) && d.name.size() > 0 && shortText(d.phone,40) && shortText(d.area,180)
     && d.branchId in ['SINDHANUR','MASKI'] && d.active is bool && d.totalPending is number && d.totalPending >= 0 && d.totalPending <= 1000000000000
     && d.overdueAmount is number && d.overdueAmount >= 0 && d.overdueAmount <= d.totalPending && d.active == (d.overdueAmount > 0)
     && (d.lastPaymentDate == null || date(d.lastPaymentDate)) && d.lastPaymentSort == (d.lastPaymentDate == null ? '0001-01-01' : d.lastPaymentDate)
-    && shortText(d.sourceAsOf,40) && d.followUpStatus in ['CALL','PROMISED'] && shortText(d.promiseDate,10) && d.promiseAmount is number && d.promiseAmount >= 0 && d.promiseAmount <= 1000000000000
+    && shortText(d.sourceAsOf,40) && d.followUpStatus in ['CALL','PROMISED','UNREACHABLE'] && shortText(d.promiseDate,10) && d.promiseAmount is number && d.promiseAmount >= 0 && d.promiseAmount <= 1000000000000
+    && (d.get('oldestDueDate',null) == null || date(d.oldestDueDate))
     && shortText(d.nextCallDate,10) && (d.promiseDueAt == null || d.promiseDueAt is timestamp)
     && shortText(d.lastContactBy,180) && shortText(d.lastContactName,180) && (d.lastContactAt == null || d.lastContactAt is timestamp) && shortText(d.notes,1000) && d.revision is int && d.revision >= 0;}
   match /callingCustomers/{id}{
    allow get: if callingBranch(resource.data.branchId) && (admin() || resource.data.active == true);
    allow list: if bounded() && callingBranch(resource.data.branchId) && (admin() || resource.data.active == true);
    allow create: if admin() && validCallingCustomer(request.resource.data,id);
-   allow update: if validCallingCustomer(request.resource.data,id) && (admin() || (
-    staff() && callingBranch(resource.data.branchId) && resource.data.active == true && request.resource.data.followUpStatus == 'PROMISED' && validPromise(request.resource.data)
-    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['followUpStatus','promiseDate','promiseAmount','nextCallDate','promiseDueAt','lastContactBy','lastContactName','lastContactAt','notes','revision'])
-    && request.resource.data.lastContactBy == request.auth.uid && request.resource.data.lastContactName == profile().name && request.resource.data.lastContactAt == request.time && request.resource.data.revision == resource.data.revision+1));
+   allow update: if callAvailable() && ((admin() && validCallingCustomer(request.resource.data,id)) || (
+    staff() && callingBranch(resource.data.branchId) && resource.data.active == true
+    && shortText(request.resource.data.notes,1000) && request.resource.data.revision is int && request.resource.data.revision == resource.data.revision+1
+    && request.resource.data.lastContactBy == request.auth.uid && request.resource.data.lastContactName == profile().name && request.resource.data.lastContactAt == request.time
+    && (resource.data.get('critical',false)
+      ? request.resource.data.diff(resource.data).affectedKeys().hasOnly(['notes','revision','lastContactBy','lastContactName','lastContactAt'])
+      : (validPromise(request.resource.data) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['followUpStatus','promiseDate','promiseAmount','nextCallDate','promiseDueAt','promiseRecordedAt','lastContactBy','lastContactName','lastContactAt','notes','revision'])))
+   ));
    allow delete: if admin();
   }
   function validOrderFollowUp(d,id){return d.keys().hasAll(['customerId','name','phone','area','branchId','lastOrderDate','lastOrderSort','eligible','dismissed','dismissedBy','dismissedAt','legacyId','legacyStatus','notes','dueDate','sourceAsOf']) && d.keys().hasOnly(['customerId','name','phone','area','branchId','lastOrderDate','lastOrderSort','eligible','dismissed','dismissedBy','dismissedAt','legacyId','legacyStatus','notes','dueDate','sourceAsOf'])

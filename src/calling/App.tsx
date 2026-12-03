@@ -14,12 +14,10 @@ import {
 import {
   Phone,
   CalendarDays,
-  RefreshCw,
   Users,
   LogOut,
   CheckCircle2,
   Clock3,
-  Search,
   Menu,
   MapPin,
   NotebookPen,
@@ -274,7 +272,7 @@ function CallingWorkspace({ profile }: { profile: Profile }) {
           onClick={() => navigate("calls", "pending")}
         >
           <Phone size={21} />
-          <span>Calling list</span>
+          <span>Call now</span>
         </button>
         <button
           aria-current={
@@ -288,7 +286,7 @@ function CallingWorkspace({ profile }: { profile: Profile }) {
           onClick={() => navigate("calls", "promised")}
         >
           <CalendarDays size={21} />
-          <span>Promises</span>
+          <span>Promised</span>
         </button>
         <button
           aria-current={page === "followups" ? "page" : undefined}
@@ -332,14 +330,14 @@ function CallingWorkspace({ profile }: { profile: Profile }) {
               onClick={() => navigate("calls", "pending")}
             >
               <Phone size={20} />
-              Calling list
+              Call now
             </button>
             <button
               className="secondary"
               onClick={() => navigate("calls", "promised")}
             >
               <CalendarDays size={20} />
-              Promises on hold
+              Promised
             </button>
             <button className="secondary" onClick={() => navigate("followups")}>
               <NotebookPen size={20} />
@@ -368,7 +366,12 @@ function CallingWorkspace({ profile }: { profile: Profile }) {
           key={callTab + branch}
           profile={profile}
           tab={callTab}
-          setTab={setCallTab}
+          queueDay={
+            meta.fullCheckDay ||
+            (meta.lastReadTime
+              ? indiaDate(new Date(meta.lastReadTime))
+              : indiaDate())
+          }
           branch={branch}
           setBranch={setBranch}
         />
@@ -383,24 +386,22 @@ function CallingWorkspace({ profile }: { profile: Profile }) {
 function CallList({
   profile,
   tab,
-  setTab,
+  queueDay,
   branch,
   setBranch,
 }: {
   profile: Profile;
   tab: CallTab;
-  setTab: (tab: CallTab) => void;
+  queueDay: string;
   branch: string;
   setBranch: (branch: string) => void;
 }) {
-  const [day, setDay] = useState(indiaDate()),
-    [search, setSearch] = useState("");
+  const [day, setDay] = useState(indiaDate());
   const [rows, setRows] = useState<CallingCustomer[]>([]),
     [last, setLast] = useState<QueryDocumentSnapshot>(),
     [more, setMore] = useState(false),
     [loading, setLoading] = useState(true),
-    [error, setError] = useState(""),
-    [revision, setRevision] = useState(0);
+    [error, setError] = useState("");
   const [history, setHistory] = useState<
     Array<QueryDocumentSnapshot | undefined>
   >([undefined]);
@@ -430,7 +431,7 @@ function CallList({
         profile,
         tab,
         cursor,
-        day,
+        queueDay,
         branch,
         (data, last, more) => {
           setRows(data);
@@ -448,38 +449,14 @@ function CallList({
       setError((e as Error).message);
       setLoading(false);
     }
-  }, [scope, tab, cursor, day, branch, revision]);
-  function choose(next: CallTab) {
-    setTab(next);
-    setHistory([undefined]);
-    setSearch("");
-  }
-  const visible = rows.filter((r) =>
-    [r.name, r.area, r.phone].some((v) =>
-      v.toLowerCase().includes(search.toLowerCase()),
-    ),
-  );
+  }, [scope, tab, cursor, queueDay, branch]);
   return (
     <main>
       <div className="calling-page-heading">
         <div>
           <span className="calling-eyebrow">COLLECTIONS</span>
-          <h1>
-            {tab === "pending"
-              ? "Payment follow-up"
-              : tab === "promised"
-                ? "Promises on hold"
-                : "All overdue customers"}
-          </h1>
+          <h1>{tab === "pending" ? "Call now" : "Promised"}</h1>
         </div>
-        <button
-          className="secondary calling-refresh"
-          aria-label="Refresh list"
-          onClick={() => setRevision((r) => r + 1)}
-        >
-          <RefreshCw size={16} />
-          <span>Refresh list</span>
-        </button>
       </div>
       <CallSummary
         rows={rows}
@@ -487,33 +464,7 @@ function CallList({
         loading={loading}
         page={history.length}
       />
-      <label className="calling-search">
-        <Search size={18} />
-        <input
-          aria-label="Search this page"
-          placeholder="Search this page: name, area, phone"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-      </label>
       <div className="calling-toolbar">
-        <div className="calling-tabs">
-          {(
-            [
-              ["pending", "Call now"],
-              ["promised", "Promised"],
-              ["all", "All overdue"],
-            ] as const
-          ).map(([value, label]) => (
-            <button
-              className={tab === value ? "selected" : "secondary"}
-              key={value}
-              onClick={() => choose(value)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
         {callingBranches(profile).length > 1 && (
           <label className="calling-branch">
             <span className="sr-only">Branch</span>
@@ -548,36 +499,42 @@ function CallList({
         <p role="status" className="calling-empty">
           Loading your calling list…
         </p>
-      ) : !visible.length ? (
+      ) : !rows.length ? (
         <div className="calling-empty">
           <CheckCircle2 size={32} />
-          <h2>
-            {search
-              ? "No matches on this page"
-              : tab === "promised"
-                ? "No promises on hold"
-                : "No customers on this page"}
-          </h2>
+          <h2>No customers</h2>
         </div>
       ) : (
         <div className="calling-list">
-          {visible.map((row) => {
+          {rows.map((row) => {
             const state = callState(row, day),
-              age = paymentAge(row.lastPaymentDate, day);
+              age = paymentAge(row.lastPaymentDate, day),
+              dueAge = paymentAge(row.oldestDueDate ?? null, day);
             const phone = row.phone.replace(/[^+0-9]/g, "");
             return (
-              <article className="calling-card" key={row.id}>
+              <article
+                className={
+                  "calling-card" + (row.critical ? " calling-critical" : "")
+                }
+                key={row.id}
+              >
                 <div className="calling-card-head">
                   <div>
-                    <h2>{row.name}</h2>
+                    <div className="calling-name-area">
+                      <h2>{row.name}</h2>
+                      <span>{row.area || ""}</span>
+                    </div>
                     <p>
                       <MapPin size={14} aria-hidden="true" />{" "}
-                      {row.area || "Area not recorded"} ·{" "}
                       {BRANCH_LABEL[row.branchId]}
                     </p>
                   </div>
                   <span className={"calling-status " + state.toLowerCase()}>
-                    {state === "PROMISED" ? "Promised" : "Call"}
+                    {row.critical
+                      ? "CRITICAL"
+                      : state === "PROMISED"
+                        ? "Promised"
+                        : "Call"}
                   </span>
                 </div>
                 <div className="calling-facts">
@@ -589,21 +546,40 @@ function CallList({
                   <div>
                     <span>LAST PAYMENT</span>
                     <strong>
-                      {age === null ? "No payment recorded" : age + " days ago"}
+                      {age === null ? "NO RECORD" : age + " days ago"}
                     </strong>
                     {row.lastPaymentDate && (
                       <small>{formatDate(row.lastPaymentDate)}</small>
                     )}
                   </div>
+                  <div>
+                    <span>OLDEST DUE</span>
+                    <strong
+                      className={
+                        dueAge !== null && dueAge > 3 ? "calling-due-red" : ""
+                      }
+                    >
+                      {dueAge === null ? "NO RECORD" : dueAge + " days"}
+                    </strong>
+                    {row.oldestDueDate && (
+                      <small>{formatDate(row.oldestDueDate)}</small>
+                    )}
+                  </div>
                 </div>
-                {row.followUpStatus === "PROMISED" && (
+                {row.promiseDate && row.promiseAmount > 0 && (
                   <p
                     className={
                       "calling-promise " + (state === "CALL" ? "due" : "")
                     }
                   >
                     <CalendarDays size={16} />
-                    {state === "CALL" ? "Promise due" : "Promised until"}{" "}
+                    {row.followUpStatus !== "PROMISED"
+                      ? "Last promise"
+                      : row.critical
+                        ? "Promise missed"
+                        : state === "CALL"
+                          ? "Promise due"
+                          : "Promised until"}{" "}
                     {formatDate(row.promiseDate)} · {money(row.promiseAmount)}{" "}
                     promised
                   </p>
@@ -617,26 +593,37 @@ function CallList({
                     Last response by {row.lastContactName}
                   </small>
                 )}
-                <div className="calling-actions">
-                  {phone.length >= 7 ? (
-                    <a
-                      className="calling-dial"
-                      aria-label={"Call " + row.name}
-                      href={"tel:" + phone}
-                    >
-                      <span className="calling-phone-icon">
-                        <Phone size={20} />
+                {tab === "pending" ? (
+                  <div className="calling-actions">
+                    {phone.length >= 7 ? (
+                      <a
+                        className="calling-dial"
+                        aria-label={"Call " + row.name}
+                        href={"tel:" + phone}
+                      >
+                        <span className="calling-phone-icon">
+                          <Phone size={20} />
+                        </span>
+                        <span>{row.phone}</span>
+                      </a>
+                    ) : (
+                      <span className="calling-no-phone">
+                        Phone not recorded
                       </span>
-                      <span>{row.phone}</span>
-                    </a>
-                  ) : (
-                    <span className="calling-no-phone">Phone not recorded</span>
-                  )}
-                  <button className="secondary" onClick={() => setEditing(row)}>
-                    <NotebookPen size={17} />
-                    Log call
-                  </button>
-                </div>
+                    )}
+                    <button
+                      className="secondary"
+                      onClick={() => setEditing(row)}
+                    >
+                      <NotebookPen size={17} />
+                      Log call
+                    </button>
+                  </div>
+                ) : (
+                  <div className="calling-actions">
+                    <span>{row.phone}</span>
+                  </div>
+                )}
               </article>
             );
           })}
@@ -663,7 +650,7 @@ function CallList({
           </button>
         </div>
       </div>
-      {editing && (
+      {editing && tab === "pending" && (
         <FollowUp customer={editing} onClose={() => setEditing(undefined)} />
       )}
     </main>
@@ -719,7 +706,8 @@ function FollowUp({
   customer: CallingCustomer;
   onClose: () => void;
 }) {
-  const [date, setDate] = useState(customer.promiseDate || indiaDate()),
+  const [status, setStatus] = useState<"PROMISED" | "UNREACHABLE">("PROMISED"),
+    [date, setDate] = useState(customer.promiseDate || indiaDate()),
     [amount, setAmount] = useState(
       String(customer.promiseAmount || customer.overdueAmount),
     ),
@@ -733,6 +721,7 @@ function FollowUp({
     try {
       await saveCall(
         customer.id,
+        status,
         date,
         Number(amount),
         notes,
@@ -752,31 +741,52 @@ function FollowUp({
         {customer.name} · {money(customer.overdueAmount)} overdue
       </p>
       <form onSubmit={submit}>
-        <label>
-          Promise date
-          <input
-            aria-label="Promise date"
-            type="date"
-            min={indiaDate()}
-            required
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-          />
-        </label>
-        <label>
-          Promised amount
-          <input
-            aria-label="Promised amount"
-            type="number"
-            min="0.01"
-            step="0.01"
-            max={Math.max(customer.totalPending, customer.promiseAmount)}
-            required
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-          />
-        </label>
-
+        {!customer.critical && (
+          <>
+            <label>
+              Response
+              <select
+                aria-label="Response"
+                value={status}
+                onChange={(e) => setStatus(e.target.value as typeof status)}
+              >
+                <option value="PROMISED">Promised payment</option>
+                <option value="UNREACHABLE">Unreachable</option>
+              </select>
+            </label>
+            {status === "PROMISED" && (
+              <>
+                <label>
+                  Promise date
+                  <input
+                    aria-label="Promise date"
+                    type="date"
+                    min={indiaDate()}
+                    required
+                    value={date}
+                    onChange={(e) => setDate(e.target.value)}
+                  />
+                </label>
+                <label>
+                  Promised amount
+                  <input
+                    aria-label="Promised amount"
+                    type="number"
+                    min="0.01"
+                    step="0.01"
+                    max={Math.max(
+                      customer.totalPending,
+                      customer.promiseAmount,
+                    )}
+                    required
+                    value={amount}
+                    onChange={(e) => setAmount(e.target.value)}
+                  />
+                </label>
+              </>
+            )}
+          </>
+        )}
         <label>
           Call notes (optional)
           <textarea

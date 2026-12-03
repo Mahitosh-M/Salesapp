@@ -18,7 +18,7 @@ test.beforeAll(async () => {
     },
   });
   await env.clearFirestore();
-  for (const name of ["admin", "caller"]) {
+  for (const name of ["admin", "caller", "other"]) {
     const response = await fetch(
       "http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signUp?key=fake",
       {
@@ -53,7 +53,7 @@ test.beforeAll(async () => {
   }
   await env.withSecurityRulesDisabled(async (c) => {
     const db = c.firestore();
-    for (const name of ["admin", "caller"])
+    for (const name of ["admin", "caller", "other"])
       await setDoc(doc(db, "users", ids[name]), {
         uid: ids[name],
         name: name === "admin" ? "Test Admin" : "Test Caller",
@@ -91,6 +91,11 @@ test.beforeAll(async () => {
         active: true,
         totalPending: Math.max(1000, amount),
         overdueAmount: amount,
+        oldestDueDate: "2026-11-01",
+        prioritySort: 1,
+        critical: false,
+        lastReceiptAt: null,
+        promiseRecordedAt: null,
         lastPaymentDate: date,
         lastPaymentSort: date || FIRST_CALL_DATE,
         sourceAsOf: new Date().toISOString(),
@@ -149,6 +154,7 @@ test.beforeAll(async () => {
     await setDoc(doc(db, "callingSyncState", "current"), {
       status: "SUCCESS",
       lastReadTime: new Date().toISOString(),
+      fullCheckDay: indiaDate(),
       lastScheduledSlot: indiaDate() + "T12",
       error: "",
     });
@@ -162,12 +168,11 @@ async function login(page: any, role = "caller") {
   await page.getByLabel("Email", { exact: true }).fill(role + "@calling.test");
   await page.getByLabel("Password", { exact: true }).fill("CallingDemo2026!");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(
-    page.getByRole("heading", { name: "Payment follow-up" }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Call now" })).toBeVisible();
 }
 test("Staff mobile: branch isolation, promise-only form and persistent follow-up removal", async ({
   page,
+  browser,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const sourceReads: string[] = [];
@@ -213,17 +218,16 @@ test("Staff mobile: branch isolation, promise-only form and persistent follow-up
     path: "artifacts/calling-mobile.png",
     fullPage: false,
   });
-  const search = page.getByRole("textbox", {
-    name: "Search this page",
-    exact: true,
-  });
-  await search.fill("Old Payment");
-  await expect(page.locator(".calling-card")).toHaveCount(1);
-  await search.fill("no-customer-matches");
   await expect(
-    page.getByRole("heading", { name: "No matches on this page" }),
+    page.getByRole("textbox", { name: "Search this page" }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "All overdue", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByText("NO RECORD", { exact: true }).first(),
   ).toBeVisible();
-  await search.fill("");
+  await expect(page.locator(".calling-due-red").first()).toBeVisible();
   await page.getByRole("button", { name: "Open menu", exact: true }).click();
   await expect(
     page.getByRole("dialog", { name: "Your workspace" }),
@@ -247,7 +251,7 @@ test("Staff mobile: branch isolation, promise-only form and persistent follow-up
   ).toBeVisible();
   await page
     .getByRole("navigation", { name: "Main navigation", exact: true })
-    .getByRole("button", { name: "Calling list", exact: true })
+    .getByRole("button", { name: "Call now", exact: true })
     .click();
   const old = page.locator(".calling-card").filter({
     has: page.getByRole("heading", {
@@ -255,6 +259,9 @@ test("Staff mobile: branch isolation, promise-only form and persistent follow-up
       exact: true,
     }),
   });
+  const otherContext = await browser.newContext();
+  const otherPage = await otherContext.newPage();
+  await login(otherPage, "other");
   await old.getByRole("button", { name: "Log call" }).click();
   const dialog = page.getByRole("dialog");
   await expect(
@@ -262,7 +269,7 @@ test("Staff mobile: branch isolation, promise-only form and persistent follow-up
   ).toHaveCount(0);
   await expect(dialog.getByLabel("Call outcome")).toHaveCount(0);
   await expect(dialog.getByText("Call again", { exact: true })).toHaveCount(0);
-  await expect(dialog.getByText("Unreachable", { exact: true })).toHaveCount(0);
+  await dialog.getByLabel("Response").selectOption("PROMISED");
   await dialog
     .getByLabel("Promise date")
     .fill(indiaDate(new Date(Date.now() + 86400000)));
@@ -278,11 +285,47 @@ test("Staff mobile: branch isolation, promise-only form and persistent follow-up
   await expect(
     page.getByRole("heading", { name: "Old Payment Customer", exact: true }),
   ).toHaveCount(0);
+  await expect(
+    otherPage.getByRole("heading", {
+      name: "Old Payment Customer",
+      exact: true,
+    }),
+  ).toHaveCount(0);
+  await page
+    .locator(".calling-card")
+    .filter({
+      has: page.getByRole("heading", {
+        name: "Never Paid Customer",
+        exact: true,
+      }),
+    })
+    .getByRole("button", { name: "Log call" })
+    .click();
+  await page.getByLabel("Response").selectOption("UNREACHABLE");
+  await page
+    .getByRole("button", { name: "Save follow-up", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Never Paid Customer", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    otherPage.getByRole("heading", {
+      name: "Never Paid Customer",
+      exact: true,
+    }),
+  ).toHaveCount(0);
+  await otherContext.close();
   await page
     .getByRole("navigation", { name: "Main navigation", exact: true })
-    .getByRole("button", { name: "Promises", exact: true })
+    .getByRole("button", { name: "Promised", exact: true })
     .click();
   await expect(page.getByText(/275.*promised/)).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Log call", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("heading", { name: "Never Paid Customer", exact: true }),
+  ).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Check/ })).toHaveCount(0);
   await page.getByRole("button", { name: "Follow-ups", exact: true }).click();
   await expect(page.getByText("Existing follow-up note")).toBeVisible();
@@ -292,14 +335,12 @@ test("Staff mobile: branch isolation, promise-only form and persistent follow-up
   await expect(
     page.getByText("Checked in CISapp", { exact: true }),
   ).toHaveCount(0);
-  const followupCard = page
-    .locator(".calling-card")
-    .filter({
-      has: page.getByRole("heading", {
-        name: "Existing Follow-up Customer",
-        exact: true,
-      }),
-    });
+  const followupCard = page.locator(".calling-card").filter({
+    has: page.getByRole("heading", {
+      name: "Existing Follow-up Customer",
+      exact: true,
+    }),
+  });
   await expect(followupCard.getByText(/days ago/)).toBeVisible();
   await page.screenshot({
     path: "artifacts/calling-followups-mobile.png",
@@ -372,19 +413,17 @@ test("Admin desktop creates both-branch Staff without losing the Admin session",
   await page.getByRole("button", { name: "Add Staff", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await expect(
-    dialog.getByRole("checkbox", { name: "SMPA · Sindhanur", exact: true }),
+    dialog.getByRole("checkbox", { name: "SMPA", exact: true }),
   ).toBeChecked();
   await expect(
-    dialog.getByRole("checkbox", { name: "ASHOKA · Maski", exact: true }),
+    dialog.getByRole("checkbox", { name: "ASHOKA", exact: true }),
   ).toBeChecked();
   await dialog.getByLabel("Name", { exact: true }).fill("Both Branch Caller");
   await dialog
     .getByLabel("Email", { exact: true })
     .fill("both-" + Date.now() + "@calling.test");
   await dialog.getByLabel("Initial password").fill("CallingDemo2026!");
-  await dialog
-    .getByRole("checkbox", { name: "ASHOKA · Maski", exact: true })
-    .check();
+  await dialog.getByRole("checkbox", { name: "ASHOKA", exact: true }).check();
   await dialog
     .getByRole("button", { name: "Save access", exact: true })
     .click();
@@ -458,4 +497,24 @@ test("Admin logs in manually without source requests and signs in again after re
     page.getByRole("button", { name: "Sign in", exact: true }),
   ).toBeVisible();
   expect(sourceRequests).toEqual([]);
+});
+
+test("Critical missed promises stay first and remain view only in Promised", async ({page}) => {
+ await env.withSecurityRulesDisabled(async ctx=>{
+  const db=ctx.firestore(); const base=(await getDoc(doc(db,"callingCustomers","fixture-long"))).data()!;
+  await setDoc(doc(db,"callingCustomers","fixture-critical"),{...base,customerId:"fixture-critical",name:"Critical customer",critical:true,prioritySort:0,followUpStatus:"PROMISED",promiseDate:"2026-01-01",promiseAmount:100,nextCallDate:FIRST_CALL_DATE});
+ });
+ await login(page,"caller");
+ const first=page.locator("article.calling-card").first();
+ await expect(first.getByRole("heading",{name:"Critical customer",exact:true})).toBeVisible();
+ await expect(first.getByText("CRITICAL",{exact:true})).toBeVisible();
+ await expect(first).toHaveClass(/calling-critical/);
+ await first.getByRole("button",{name:"Log call",exact:true}).click();
+ await expect(page.getByRole("combobox",{name:"Response"})).toHaveCount(0);
+ await expect(page.getByLabel("Promise date",{exact:true})).toHaveCount(0);
+ await page.getByRole("button",{name:"Cancel",exact:true}).click();
+ await page.getByRole("button",{name:"Promised",exact:true}).click();
+ await expect(page.getByRole("heading",{name:"Critical customer",exact:true})).toBeVisible();
+ await expect(page.getByRole("button",{name:"Log call",exact:true})).toHaveCount(0);
+ await page.screenshot({path:"artifacts/calling-critical-mobile.png",fullPage:true});
 });

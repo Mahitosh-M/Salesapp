@@ -164,8 +164,8 @@ suite(
         ),
       );
     });
-    it("rejects unreachable updates even with authenticated attribution", async () => {
-      await assertFails(
+    it("accepts attributed unreachable responses with a next-day hold", async () => {
+      await assertSucceeds(
         updateDoc(
           doc(
             env.authenticatedContext("a").firestore(),
@@ -174,6 +174,8 @@ suite(
           ),
           {
             followUpStatus: "UNREACHABLE",
+            promiseRecordedAt: null,
+            nextCallDate: indiaDate(new Date(Date.now() + 86400000)),
             lastContactBy: "a",
             lastContactName: "a",
             lastContactAt: serverTimestamp(),
@@ -194,6 +196,7 @@ suite(
           ),
           {
             followUpStatus: "PROMISED",
+            promiseRecordedAt: serverTimestamp(),
             promiseDate: date,
             promiseAmount: 400,
             nextCallDate: date,
@@ -207,6 +210,15 @@ suite(
           },
         ),
       );
+    });
+    it("keeps held promises view only and critical promises immutable for Staff", async () => {
+      const db=env.authenticatedContext("a").firestore();
+      await assertFails(updateDoc(doc(db,"callingCustomers","promise"),{notes:"Override held promise",revision:2,lastContactBy:"a",lastContactName:"a",lastContactAt:serverTimestamp()}));
+      await env.withSecurityRulesDisabled(async ctx=>setDoc(doc(ctx.firestore(),"callingCustomers","critical"),{...record("critical"),critical:true,prioritySort:0,followUpStatus:"PROMISED",promiseDate:"2026-01-01",promiseAmount:400}));
+      const ref=doc(db,"callingCustomers","critical");
+      await assertSucceeds(updateDoc(ref,{notes:"Called about missed promise",revision:1,lastContactBy:"a",lastContactName:"a",lastContactAt:serverTimestamp()}));
+      await assertFails(updateDoc(ref,{critical:false,prioritySort:1,revision:2,lastContactBy:"a",lastContactName:"a",lastContactAt:serverTimestamp()}));
+      await assertFails(updateDoc(ref,{followUpStatus:"UNREACHABLE",promiseRecordedAt:null,promiseDate:"",promiseAmount:0,promiseDueAt:null,nextCallDate:indiaDate(new Date(Date.now()+86400000)),revision:2,lastContactBy:"a",lastContactName:"a",lastContactAt:serverTimestamp()}));
     });
     it.each([
       { overdueAmount: 0 },
@@ -247,6 +259,7 @@ suite(
           ),
           {
             followUpStatus: "PROMISED",
+            promiseRecordedAt: serverTimestamp(),
             promiseDate: "2039-01-01",
             promiseAmount: 400,
             nextCallDate: "2039-01-01",
