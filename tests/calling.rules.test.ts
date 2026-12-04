@@ -426,6 +426,26 @@ suite(
           ?.overdueAmount,
       ).toBe(500);
     });
+    it("allows a same-day retry to become a promise without financial changes", async () => {
+      const date=indiaDate(new Date(Date.now()+86400000));
+      await env.withSecurityRulesDisabled(async ctx=>setDoc(doc(ctx.firestore(),"callingCustomers","retry"),{...record("retry"),followUpStatus:"UNREACHABLE",nextCallDate:date}));
+      const ref=doc(env.authenticatedContext("a").firestore(),"callingCustomers","retry");
+      await assertSucceeds(updateDoc(ref,{followUpStatus:"PROMISED",promiseDate:date,promiseAmount:100,nextCallDate:date,promiseDueAt:Timestamp.fromDate(new Date(date+"T00:00:00+05:30")),promiseRecordedAt:serverTimestamp(),lastContactBy:"a",lastContactName:"a",lastContactAt:serverTimestamp(),revision:1}));
+      await assertFails(updateDoc(ref,{promiseAmount:200,revision:2,lastContactBy:"a",lastContactName:"a",lastContactAt:serverTimestamp()}));
+    });
+    it("limits order retry writes to the caller branch and next India day", async () => {
+      const row={customerId:"retry-order",name:"Order retry",phone:"9999999999",area:"Area",branchId:"MASKI",lastOrderDate:null,lastOrderSort:FIRST_CALL_DATE,eligible:true,dismissed:false,dismissedBy:"",dismissedAt:null,legacyId:"",legacyStatus:"",notes:"",dueDate:"",sourceAsOf:new Date().toISOString()};
+      await env.withSecurityRulesDisabled(async ctx=>setDoc(doc(ctx.firestore(),"callingOrderFollowUps","retry-order"),row));
+      const patch={eligible:false,contactStatus:"UNREACHABLE",nextCallDate:indiaDate(new Date(Date.now()+86400000)),lastContactBy:"a",lastContactName:"a",lastContactAt:serverTimestamp()};
+      const ref=doc(env.authenticatedContext("a").firestore(),"callingOrderFollowUps","retry-order");
+      await assertFails(updateDoc(doc(env.authenticatedContext("b").firestore(),"callingOrderFollowUps","retry-order"),patch));
+      await assertFails(updateDoc(ref,{...patch,nextCallDate:"2099-01-01"}));
+      await assertFails(updateDoc(ref,{...patch,branchId:"SINDHANUR"}));
+      await assertFails(updateDoc(ref,{...patch,lastOrderDate:"2026-01-01",lastOrderSort:"2026-01-01"}));
+      await assertSucceeds(updateDoc(ref,patch));
+      await assertSucceeds(getDocs(query(collection(env.authenticatedContext("a").firestore(),"callingOrderFollowUps"),where("branchId","in",["MASKI"]),where("dismissed","==",false),where("contactStatus","==","UNREACHABLE"),orderBy("lastOrderSort"),orderBy("__name__"),limit(25))));
+      await assertFails(updateDoc(ref,{eligible:true}));
+    });
     it("requires checked CISapp claims for server-linked Admin UIDs", async () => {
       const uid = "cisapp_" + "a".repeat(40);
       await env.withSecurityRulesDisabled(async (ctx) => {

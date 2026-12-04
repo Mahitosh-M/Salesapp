@@ -52,7 +52,7 @@ service cloud.firestore {
    allow get: if callingBranch(resource.data.branchId) && (admin() || resource.data.active == true);
    allow list: if bounded() && callingBranch(resource.data.branchId) && (admin() || resource.data.active == true);
    allow create: if admin() && validCallingCustomer(request.resource.data,id);
-   allow update: if callAvailable() && ((admin() && validCallingCustomer(request.resource.data,id)) || (
+   allow update: if (callAvailable() || resource.data.followUpStatus == 'UNREACHABLE') && ((admin() && validCallingCustomer(request.resource.data,id)) || (
     staff() && callingBranch(resource.data.branchId) && resource.data.active == true
     && shortText(request.resource.data.notes,1000) && request.resource.data.revision is int && request.resource.data.revision == resource.data.revision+1
     && request.resource.data.lastContactBy == request.auth.uid && request.resource.data.lastContactName == profile().name && request.resource.data.lastContactAt == request.time
@@ -62,16 +62,17 @@ service cloud.firestore {
    ));
    allow delete: if admin();
   }
-  function validOrderFollowUp(d,id){return d.keys().hasAll(['customerId','name','phone','area','branchId','lastOrderDate','lastOrderSort','eligible','dismissed','dismissedBy','dismissedAt','legacyId','legacyStatus','notes','dueDate','sourceAsOf']) && d.keys().hasOnly(['customerId','name','phone','area','branchId','lastOrderDate','lastOrderSort','eligible','dismissed','dismissedBy','dismissedAt','legacyId','legacyStatus','notes','dueDate','sourceAsOf'])
+  function validOrderFollowUp(d,id){return d.keys().hasAll(['customerId','name','phone','area','branchId','lastOrderDate','lastOrderSort','eligible','dismissed','dismissedBy','dismissedAt','legacyId','legacyStatus','notes','dueDate','sourceAsOf']) && d.keys().hasOnly(['customerId','name','phone','area','branchId','lastOrderDate','lastOrderSort','eligible','dismissed','dismissedBy','dismissedAt','legacyId','legacyStatus','notes','dueDate','sourceAsOf','contactStatus','nextCallDate','lastContactBy','lastContactName','lastContactAt'])
    && d.customerId == id && identifier(id) && shortText(d.name,180) && d.name.size() > 0 && shortText(d.phone,40) && shortText(d.area,180) && d.branchId in ['SINDHANUR','MASKI']
    && (d.lastOrderDate == null || date(d.lastOrderDate)) && d.lastOrderSort == (d.lastOrderDate == null ? '0001-01-01' : d.lastOrderDate)
    && d.eligible is bool && d.dismissed is bool && shortText(d.dismissedBy,180) && (d.dismissedAt == null || d.dismissedAt is timestamp)
+   && d.get('contactStatus','CALL') in ['CALL','UNREACHABLE'] && (d.get('nextCallDate','') == '' || date(d.nextCallDate)) && shortText(d.get('lastContactBy',''),180) && shortText(d.get('lastContactName',''),180) && (d.get('lastContactAt',null) == null || d.lastContactAt is timestamp)
    && shortText(d.legacyId,180) && shortText(d.legacyStatus,40) && shortText(d.notes,1000) && (d.dueDate == '' || date(d.dueDate)) && shortText(d.sourceAsOf,40);}
   match /callingOrderFollowUps/{id}{
    allow get: if callingBranch(resource.data.branchId) && (admin() || resource.data.dismissed == false);
    allow list: if bounded() && callingBranch(resource.data.branchId) && (admin() || resource.data.dismissed == false);
    allow create: if admin() && validOrderFollowUp(request.resource.data,id);
-   allow update: if validOrderFollowUp(request.resource.data,id) && (admin() || (staff() && callingBranch(resource.data.branchId) && resource.data.dismissed == false && request.resource.data.dismissed == true && request.resource.data.dismissedBy == request.auth.uid && request.resource.data.dismissedAt == request.time && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['dismissed','dismissedBy','dismissedAt'])));
+   allow update: if validOrderFollowUp(request.resource.data,id) && (admin() || (staff() && callingBranch(resource.data.branchId) && resource.data.dismissed == false && ((request.resource.data.dismissed == true && request.resource.data.dismissedBy == request.auth.uid && request.resource.data.dismissedAt == request.time && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['dismissed','dismissedBy','dismissedAt'])) || (request.resource.data.dismissed == false && request.resource.data.contactStatus == 'UNREACHABLE' && request.resource.data.eligible == false && request.resource.data.nextCallDate == businessDay(request.time+duration.value(1,'d')) && request.resource.data.lastContactBy == request.auth.uid && request.resource.data.lastContactName == profile().name && request.resource.data.lastContactAt == request.time && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['eligible','contactStatus','nextCallDate','lastContactBy','lastContactName','lastContactAt'])))));
   }
   match /callingSyncState/{id}{
    allow get: if caller() && id == 'current';

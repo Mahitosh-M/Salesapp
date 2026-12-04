@@ -13,6 +13,10 @@ import {
 } from "firebase/firestore";
 import {
   Phone,
+  PhoneMissed,
+  Trash2,
+  Save,
+  RotateCcw,
   CalendarDays,
   Users,
   LogOut,
@@ -31,6 +35,7 @@ import {
   saveCallingUser,
   listenOrderFollowUps,
   removeOrderFollowUp,
+  markOrderUnreachable,
   type CallTab,
 } from "./service";
 import {
@@ -240,10 +245,10 @@ function CallingWorkspace({ profile }: { profile: Profile }) {
       <nav className="calling-main-nav" aria-label="Main navigation">
         <button
           aria-current={
-            page === "calls" && callTab !== "promised" ? "page" : undefined
+            page === "calls" && callTab === "pending" ? "page" : undefined
           }
           className={
-            page === "calls" && callTab !== "promised"
+            page === "calls" && callTab === "pending"
               ? "selected"
               : "secondary"
           }
@@ -251,6 +256,9 @@ function CallingWorkspace({ profile }: { profile: Profile }) {
         >
           <Phone size={21} />
           <span>Call now</span>
+        </button>
+        <button aria-current={page === "calls" && callTab === "again" ? "page" : undefined} className={page === "calls" && callTab === "again" ? "selected" : "secondary"} onClick={() => navigate("calls", "again")}>
+          <PhoneMissed size={21} /><span>Call again</span>
         </button>
         <button
           aria-current={
@@ -310,6 +318,7 @@ function CallingWorkspace({ profile }: { profile: Profile }) {
               <Phone size={20} />
               Call now
             </button>
+            <button className="secondary" onClick={() => navigate("calls", "again")}><PhoneMissed size={20} />Call again</button>
             <button
               className="secondary"
               onClick={() => navigate("calls", "promised")}
@@ -340,7 +349,7 @@ function CallingWorkspace({ profile }: { profile: Profile }) {
         </CallingDialog>
       )}
       {page === "calls" ? (
-        <CallList
+        <><CallList
           key={callTab + branch}
           profile={profile}
           tab={callTab}
@@ -352,7 +361,7 @@ function CallingWorkspace({ profile }: { profile: Profile }) {
           }
           branch={branch}
           setBranch={setBranch}
-        />
+        />{callTab === "again" && <OrderFollowUps key={`order-retries-${branch}`} profile={profile} retryOnly branch={branch} />}</>
       ) : page === "followups" ? (
         <OrderFollowUps profile={profile} />
       ) : (
@@ -433,7 +442,7 @@ function CallList({
       <div className="calling-page-heading">
         <div>
           <span className="calling-eyebrow">COLLECTIONS</span>
-          <h1>{tab === "pending" ? "Call now" : "Promised"}</h1>
+          <h1>{tab === "pending" ? "Call now" : tab === "again" ? "Call again" : "Promised"}</h1>
         </div>
       </div>
       <CallSummary
@@ -507,10 +516,10 @@ function CallList({
                       {BRANCH_LABEL[row.branchId]}
                     </p>
                   </div>
-                  <span className={"calling-status " + state.toLowerCase()}>
+                  <span className={"calling-status " + (tab === "again" ? "unreachable" : state.toLowerCase())}>
                     {row.critical
                       ? "CRITICAL"
-                      : state === "PROMISED"
+                      : tab === "again" ? "Unreachable" : state === "PROMISED"
                         ? "Promised"
                         : "Call"}
                   </span>
@@ -571,7 +580,7 @@ function CallList({
                     Last response by {row.lastContactName}
                   </small>
                 )}
-                {tab === "pending" ? (
+                {tab !== "promised" ? (
                   <div className="calling-actions">
                     {phone.length >= 7 ? (
                       <a
@@ -628,7 +637,7 @@ function CallList({
           </button>
         </div>
       </div>
-      {editing && tab === "pending" && (
+      {editing && tab !== "promised" && (
         <FollowUp customer={editing} onClose={() => setEditing(undefined)} />
       )}
     </main>
@@ -718,10 +727,10 @@ function FollowUp({
       <p>
         {customer.name} · {money(customer.overdueAmount)} overdue
       </p>
-      <form onSubmit={submit}>
+      <form className="compact-call-form" onSubmit={submit}>
         {!customer.critical && (
           <>
-            <label>
+            <label className="call-response">
               Response
               <select
                 aria-label="Response"
@@ -765,8 +774,8 @@ function FollowUp({
             )}
           </>
         )}
-        <label>
-          Call notes (optional)
+        <label className="call-notes">
+          Notes
           <textarea
             maxLength={1000}
             value={notes}
@@ -787,7 +796,7 @@ function FollowUp({
           >
             Cancel
           </button>
-          <button disabled={busy}>{busy ? "Saving…" : "Save follow-up"}</button>
+          <button disabled={busy}><Save size={16} />{busy ? "Saving..." : "Save"}</button>
         </div>
       </form>
     </CallingDialog>
@@ -1002,7 +1011,7 @@ function UserForm({
   );
 }
 
-function OrderFollowUps({ profile }: { profile: Profile }) {
+function OrderFollowUps({ profile, retryOnly = false, branch = "all" }: { profile: Profile; retryOnly?: boolean; branch?: string }) {
   const [removed, setRemoved] = useState(false),
     [rows, setRows] = useState<OrderFollowUp[]>([]),
     [last, setLast] = useState<QueryDocumentSnapshot>(),
@@ -1043,17 +1052,20 @@ function OrderFollowUps({ profile }: { profile: Profile }) {
           setError(e.message);
           setLoading(false);
         },
+        retryOnly,
+        branch,
       );
     } catch (e) {
       setError((e as Error).message);
       setLoading(false);
     }
-  }, [profile.uid, removed, cursor]);
-  async function confirm() {
+  }, [profile.uid, removed, cursor, retryOnly, branch]);
+  async function confirm(unreachable = false) {
     if (!selected) return;
     setBusy(true);
     try {
-      await removeOrderFollowUp(selected.id, removed);
+      if (unreachable) await markOrderUnreachable(selected.id);
+      else await removeOrderFollowUp(selected.id, removed);
       setSelected(undefined);
     } catch (e) {
       setError((e as Error).message);
@@ -1066,10 +1078,10 @@ function OrderFollowUps({ profile }: { profile: Profile }) {
       <div className="calling-page-heading">
         <div>
           <span className="calling-eyebrow">CUSTOMER RELATIONSHIPS</span>
-          <h1>Order follow-ups</h1>
+          <h1>{retryOnly ? "Order calls to retry" : "Order follow-ups"}</h1>
         </div>
       </div>
-      {profile.role === "Admin" && (
+      {profile.role === "Admin" && !retryOnly && (
         <div className="calling-tabs">
           <button
             className={!removed ? "selected" : "secondary"}
@@ -1124,7 +1136,7 @@ function OrderFollowUps({ profile }: { profile: Profile }) {
                     </p>
                   </div>
                   <span className="calling-status call">
-                    {removed ? "Removed" : "Follow up"}
+                    {removed ? "Removed" : retryOnly ? "Unreachable" : "Follow up"}
                   </span>
                 </div>
                 <div className="calling-facts">
@@ -1167,7 +1179,7 @@ function OrderFollowUps({ profile }: { profile: Profile }) {
                     className="secondary"
                     onClick={() => setSelected(row)}
                   >
-                    {removed ? "Restore follow-up" : "Remove from follow-ups"}
+                    {removed ? <RotateCcw size={17} /> : <NotebookPen size={17} />}{removed ? "Restore" : "Log call"}
                   </button>
                 </div>
               </article>
@@ -1203,7 +1215,7 @@ function OrderFollowUps({ profile }: { profile: Profile }) {
           busy={busy}
         >
           <h2 id="remove-follow-title">
-            {removed ? "Restore this follow-up?" : "Remove this follow-up?"}
+            {removed ? "Restore follow-up" : "Log call"}
           </h2>
           <p>{selected.name}</p>
 
@@ -1215,8 +1227,9 @@ function OrderFollowUps({ profile }: { profile: Profile }) {
             >
               Cancel
             </button>
+            {!removed && <button className="secondary" disabled={busy} onClick={() => void confirm(true)}><PhoneMissed size={17} />Unreachable</button>}
             <button disabled={busy} onClick={() => void confirm()}>
-              {busy ? "Saving…" : removed ? "Restore" : "Remove follow-up"}
+              {removed ? <RotateCcw size={17} /> : <Trash2 size={17} />}{busy ? "Saving..." : removed ? "Restore" : "Remove from follow-up"}
             </button>
           </div>
         </CallingDialog>

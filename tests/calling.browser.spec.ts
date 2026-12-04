@@ -279,7 +279,7 @@ test("Staff mobile: branch isolation, promise-only form and persistent follow-up
     fullPage: false,
   });
   await dialog
-    .getByRole("button", { name: "Save follow-up", exact: true })
+    .getByRole("button", { name: "Save", exact: true })
     .click();
   await expect(dialog).toHaveCount(0);
   await expect(
@@ -303,7 +303,7 @@ test("Staff mobile: branch isolation, promise-only form and persistent follow-up
     .click();
   await page.getByLabel("Response").selectOption("UNREACHABLE");
   await page
-    .getByRole("button", { name: "Save follow-up", exact: true })
+    .getByRole("button", { name: "Save", exact: true })
     .click();
   await expect(
     page.getByRole("heading", { name: "Never Paid Customer", exact: true }),
@@ -314,6 +314,16 @@ test("Staff mobile: branch isolation, promise-only form and persistent follow-up
       exact: true,
     }),
   ).toHaveCount(0);
+  await page.getByRole("navigation", {name: "Main navigation", exact: true}).getByRole("button", {name: "Call again", exact: true}).click();
+  const retry = page.locator(".calling-card").filter({has: page.getByRole("heading", {name: "Never Paid Customer", exact: true})});
+  await expect(retry).toBeVisible();
+  await retry.getByRole("button", {name: "Log call", exact: true}).click();
+  await page.getByLabel("Response").selectOption("PROMISED");
+  await page.getByLabel("Promise date").fill(indiaDate(new Date(Date.now() + 2 * 86400000)));
+  await page.getByLabel("Promised amount", {exact: false}).fill("100");
+  await page.getByRole("dialog").getByRole("button", {name: "Save", exact: true}).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(retry).toHaveCount(0);
   await otherContext.close();
   await page
     .getByRole("navigation", { name: "Main navigation", exact: true })
@@ -325,7 +335,7 @@ test("Staff mobile: branch isolation, promise-only form and persistent follow-up
   ).toHaveCount(0);
   await expect(
     page.getByRole("heading", { name: "Never Paid Customer", exact: true }),
-  ).toHaveCount(0);
+  ).toBeVisible();
   await expect(page.getByRole("button", { name: /Check/ })).toHaveCount(0);
   await page.getByRole("button", { name: "Follow-ups", exact: true }).click();
   await expect(page.getByText("Existing follow-up note")).toBeVisible();
@@ -347,11 +357,17 @@ test("Staff mobile: branch isolation, promise-only form and persistent follow-up
     fullPage: true,
   });
   await followupCard
-    .getByRole("button", { name: "Remove from follow-ups", exact: true })
+    .getByRole("button", { name: "Log call", exact: true })
     .click();
+  await page.getByRole("dialog").getByRole("button", {name: "Unreachable", exact: true}).click();
+  await expect(followupCard).toHaveCount(0);
+  await page.getByRole("navigation", {name: "Main navigation", exact: true}).getByRole("button", {name: "Call again", exact: true}).click();
+  await expect(followupCard).toBeVisible();
+  await expect(followupCard.getByRole("link", {name: "Call Existing Follow-up Customer", exact: true})).toHaveAttribute("href", "tel:9999999999");
+  await followupCard.getByRole("button", {name: "Log call", exact: true}).click();
   await page
     .getByRole("dialog")
-    .getByRole("button", { name: "Remove follow-up", exact: true })
+    .getByRole("button", { name: "Remove from follow-up", exact: true })
     .click();
   await expect(
     page.getByRole("heading", {

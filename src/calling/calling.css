@@ -1263,3 +1263,30 @@ body {
 .calling-name-area > span { color:#d4cbe3; font-size:14px; }
 .calling-critical .calling-name-area h2, .calling-critical .calling-status { color:#ff626b; }
 .calling-critical { border-color:#ff626b; }
+/* Compact calling cards and dialogs, with labeled icon actions. */
+.calling-card { padding: 12px; border-radius: 13px; }
+.calling-card-head { gap: 8px; }
+.calling-card h2 { font-size: 16px; }
+.calling-facts { margin: 10px 0; padding: 9px 0; gap: 8px; }
+.calling-facts strong { font-size: 17px; }
+.calling-facts span { font-size: 10px; }
+.calling-actions { gap: 8px; margin-top: 8px; }
+.calling-actions button { min-height: 42px; padding: 8px 10px; }
+.calling-dialog { padding: 18px; max-width: 420px; }
+.calling-dialog h2 { font-size: 20px; margin-bottom: 8px; }
+.calling-dialog form { gap: 10px; }
+.calling-dialog label { gap: 4px; font-size: 12px; }
+.calling-dialog input, .calling-dialog select { min-height: 42px; padding: 9px 10px; }
+.calling-dialog textarea { min-height: 52px; padding: 9px 10px; }
+.calling-dialog-actions { gap: 7px; flex-wrap: wrap; }
+.calling-dialog-actions button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 42px; padding: 8px 10px; }
+.calling-main-nav { grid-template-columns: repeat(5,minmax(0,1fr)); }
+.calling-main-nav button { gap: 5px; padding: 9px 5px; font-size: 11px; }
+@media(max-width:600px) { .calling-main-nav { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); } .calling-main-nav button { flex-direction: column; min-width: 0; } .calling-dialog { padding: 16px; } }
+
+.calling-dialog .compact-call-form { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+.calling-dialog .compact-call-form label { min-width: 0; margin-top: 0; }
+.compact-call-form .call-response, .compact-call-form .call-notes, .compact-call-form .calling-dialog-actions, .compact-call-form .calling-error { grid-column: 1 / -1; }
+.calling-dialog .compact-call-form input, .calling-dialog .compact-call-form select, .calling-dialog .compact-call-form textarea { margin-top: 5px; width: 100%; min-width: 0; }
+.calling-dialog .compact-call-form .calling-dialog-actions { margin-top: 4px; }
+.calling-main-nav:has(>button:nth-child(4):last-child) { grid-template-columns: repeat(4,minmax(0,1fr)); }

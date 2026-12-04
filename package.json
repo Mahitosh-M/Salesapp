@@ -15,7 +15,8 @@
     "test:spark": "vitest run tests/spark.rules.test.ts",
     "sync:daily": "tsx scripts/daily-sync.ts",
     "sync:daily:check": "tsx scripts/daily-sync.ts --check",
-    "test:pwa": "playwright test --config playwright.pwa.config.ts"
+    "test:pwa": "playwright test --config playwright.pwa.config.ts",
+    "deploy:main": "node scripts/deploy-main.cjs"
   },
   "dependencies": {
     "clsx": "^2.1.1",

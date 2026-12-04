@@ -1,0 +1,5 @@
+{
+  "score": 5,
+  "summary": "Prototype rules review scoped to retry calling and order outcomes. Branch access comes from the authenticated active profile; outcome-only updates cannot alter source balances, customer identity or branch. Held promises and critical promises retain their existing restrictions. Emulator tests cover permitted retries, cross-branch denial, date tampering, immutable source fields and view-only promises. This is not a complete audit of unrelated legacy collections.",
+  "findings": []
+}

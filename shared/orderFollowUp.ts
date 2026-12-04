@@ -17,6 +17,11 @@ export type OrderFollowUp = {
   notes: string;
   dueDate: string;
   sourceAsOf: string;
+  contactStatus?: "CALL" | "UNREACHABLE";
+  nextCallDate?: string;
+  lastContactBy?: string;
+  lastContactName?: string;
+  lastContactAt?: any;
 };
 export function orderFollowUpProjection(
   lastOrderDate: string | null,

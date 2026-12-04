@@ -26,7 +26,7 @@ import {
   type CallingCustomer,
 } from "../../shared/calling";
 import type { Profile } from "../../shared/schema";
-export type CallTab = "pending" | "promised";
+export type CallTab = "pending" | "promised" | "again";
 export function callQuery(
   profile: Profile,
   tab: CallTab,
@@ -48,6 +48,7 @@ export function callQuery(
     ...(tab === "pending" ? [where("nextCallDate", "<=", day)] : []),
   );
   if (tab === "promised") c.push(where("followUpStatus", "==", "PROMISED"));
+  if (tab === "again") c.push(where("followUpStatus", "==", "UNREACHABLE"));
   c.push(
     orderBy("prioritySort", "asc"),
     orderBy("lastPaymentSort", "asc"),
@@ -220,14 +221,18 @@ export function listenOrderFollowUps(
     more: boolean,
   ) => void,
   onError: (e: Error) => void,
+  retryOnly = false,
+  branch = "all",
 ) {
-  const branches = callingBranches(profile);
+  const allowed = callingBranches(profile);
+  const branches = branch === "all" ? allowed : allowed.filter(value => value === branch);
   if (!branches.length) throw new Error("No calling branch is enabled.");
   const constraints: QueryConstraint[] = [
     where("branchId", "in", branches),
     where("dismissed", "==", removed),
   ];
-  if (!removed) constraints.push(where("eligible", "==", true));
+  if (retryOnly) constraints.push(where("contactStatus", "==", "UNREACHABLE"));
+  else if (!removed) constraints.push(where("eligible", "==", true));
   constraints.push(
     orderBy("lastOrderSort"),
     orderBy("__name__"),
@@ -256,6 +261,20 @@ export async function removeOrderFollowUp(id: string, restore = false) {
       dismissed: !restore,
       dismissedBy: restore ? "" : p.uid,
       dismissedAt: restore ? null : serverTimestamp(),
+    });
+  });
+}
+
+export async function markOrderUnreachable(id: string) {
+  const p = await actor(null);
+  const ref = doc(salesDb, "callingOrderFollowUps", id);
+  await runTransaction(salesDb, async tx => {
+    const snap = await tx.get(ref);
+    if (!snap.exists() || snap.data().dismissed) throw new Error("This follow-up is no longer available.");
+    tx.update(ref, {
+      eligible: false, contactStatus: "UNREACHABLE",
+      nextCallDate: indiaDate(new Date(Date.now() + 86400000)),
+      lastContactBy: p.uid, lastContactName: p.name, lastContactAt: serverTimestamp(),
     });
   });
 }
